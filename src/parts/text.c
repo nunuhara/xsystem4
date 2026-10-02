@@ -246,18 +246,21 @@ bool PE_SetPartsFontSize(int parts_no, int size, int state)
 	return true;
 }
 
+void parts_set_font_color(struct parts *parts, int r, int g, int b, int state)
+{
+	struct parts_text *text = parts_get_text(parts, state);
+	SDL_Color color = { r, g, b, 255 };
+	if (!memcmp(&text->ts.color, &color, sizeof(SDL_Color)))
+		return;
+	text->ts.color = color;
+	parts_text_rerender(parts, text);
+}
+
 bool PE_SetPartsFontColor(int parts_no, int r, int g, int b, int state)
 {
 	if (!parts_state_valid(--state))
 		return false;
-
-	struct parts *parts = parts_get(parts_no);
-	struct parts_text *text = parts_get_text(parts, state);
-	SDL_Color color = { r, g, b, 255 };
-	if (!memcmp(&text->ts.color, &color, sizeof(SDL_Color)))
-		return true;
-	text->ts.color = color;
-	parts_text_rerender(parts, text);
+	parts_set_font_color(parts_get(parts_no), r, g, b, state);
 	return true;
 }
 

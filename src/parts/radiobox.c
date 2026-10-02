@@ -37,7 +37,7 @@ void parts_radiobox_free(struct parts_radiobox *box)
 void parts_radiobox_member_changed(struct parts *member, bool checked)
 {
 	struct parts *group;
-	PARTS_LIST_FOREACH(group) {
+	TAILQ_FOREACH(group, &member->scene->parts, parts_list_entry) {
 		if (group->type != PARTS_TYPE_RADIOBOX)
 			continue;
 		struct parts_radiobox *r = group->widget.radiobox;
@@ -53,7 +53,7 @@ void parts_radiobox_member_changed(struct parts *member, bool checked)
 			parts_checkbox_set_checked(member, true);
 		} else {
 			for (int i = 0; i < r->count; i++) {
-				struct parts *peer = parts_try_get(r->members[i]);
+				struct parts *peer = parts_scene_try_get(member->scene, r->members[i]);
 				if (peer && peer != member && peer->type == PARTS_TYPE_CHECKBOX)
 					parts_checkbox_set_checked(peer, false);
 			}

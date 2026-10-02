@@ -62,7 +62,13 @@ static void set_draw_filter_blend_func(int draw_filter)
 	}
 }
 
-static void parts_render_texture(struct texture *texture, mat4 mw_transform, Rectangle *rect, float blend_rate, vec3 add_color, vec3 multiply_color, int draw_filter, int alpha_clipper)
+static struct parts *alpha_clipper(struct parts *parts)
+{
+	int no = parts->global.alpha_clipper_parts_no;
+	return no ? parts_scene_try_get(parts->scene, no) : NULL;
+}
+
+static void parts_render_texture(struct texture *texture, mat4 mw_transform, Rectangle *rect, float blend_rate, vec3 add_color, vec3 multiply_color, int draw_filter, struct parts *clipper)
 {
 	mat4 wv_transform = WV_TRANSFORM(config.view_width, config.view_height);
 
@@ -83,7 +89,6 @@ static void parts_render_texture(struct texture *texture, mat4 mw_transform, Rec
 	glUniform3fv(parts_shader.multiply_color, 1, multiply_color);
 	glUniform1i(parts_shader.draw_filter, draw_filter);
 
-	struct parts *clipper = alpha_clipper ? parts_try_get(alpha_clipper) : NULL;
 	if (clipper) {
 		struct parts_common *c_common = &clipper->sprites[clipper->state].common;
 
@@ -134,7 +139,7 @@ static void parts_render_text(struct parts *parts, struct parts_text *t)
 			mat4 mw_transform = WORLD_TRANSFORM(ch->t.w, ch->t.h, x, y);
 			Rectangle r = { 0, 0, ch->t.w, ch->t.h };
 			parts_render_texture(&ch->t, mw_transform, &r, blend_rate, add_color,
-					multiply_color, 0, parts->global.alpha_clipper_parts_no);
+					multiply_color, 0, alpha_clipper(parts));
 			x += ch->advance;
 		}
 		x = parts->global.pos.x + t->common.origin_offset.x;
@@ -200,7 +205,7 @@ static void parts_render_cg(struct parts *parts, struct parts_common *common)
 	};
 	parts_render_texture(&common->texture, mw_transform, &r, parts->global.alpha / 255.0,
 			add_color, multiply_color, parts->draw_filter,
-			parts->global.alpha_clipper_parts_no);
+			alpha_clipper(parts));
 
 	glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ZERO);
 }
@@ -210,7 +215,7 @@ struct emitter_render_ud {
 	mat4 transform;       // root * base * layer for this emitter+birth_frame
 	float parent_alpha;
 	vec2 align;
-	int alpha_clipper;
+	struct parts *alpha_clipper;
 	int draw_filter;
 	vec3 add_color;
 	vec3 mul_color;
@@ -303,7 +308,7 @@ static void render_flat_emitter(struct parts *parts, struct parts_flat *f,
 		struct emitter_render_ud ud = {
 			.f = f,
 			.parent_alpha = eff.alpha,
-			.alpha_clipper = parts->global.alpha_clipper_parts_no,
+			.alpha_clipper = alpha_clipper(parts),
 			.draw_filter = eff.draw_filter,
 		};
 		glm_vec2_copy(align, ud.align);
@@ -362,7 +367,7 @@ static void render_flat_cg(struct parts *parts, Texture *tex,
 	glm_scale(render_m, (vec3){ tex->w, tex->h, 1.0f });
 
 	parts_render_texture(tex, render_m, &rect, ctx->alpha, ctx->add_color, ctx->mul_color,
-			ctx->draw_filter, parts->global.alpha_clipper_parts_no);
+			ctx->draw_filter, alpha_clipper(parts));
 
 	if (ctx->draw_filter != PARTS_DRAW_FILTER_NORMAL)
 		glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ZERO);
@@ -532,7 +537,7 @@ static void parts_render_flash_shape(struct parts *parts, struct parts_flash *f,
 		(parts->global.multiply_color.b / 255.0f) * fixed16_to_float(obj->color_transform.mult_terms[2])
 	};
 	parts_render_texture(src, mw_transform, &r, blend_rate, add_color, multiply_color,
-			0, parts->global.alpha_clipper_parts_no);
+			0, alpha_clipper(parts));
 }
 
 static void parts_render_flash_sprite(struct parts *parts, struct parts_flash *f, struct parts_flash_object *obj, struct swf_tag_define_sprite *tag)
@@ -603,7 +608,7 @@ void parts_render(struct parts *parts)
 	if (!parts_is_visible(parts))
 		return;
 	if (parts->linked_to >= 0) {
-		struct parts *link_parts = parts_get(parts->linked_to);
+		struct parts *link_parts = parts_scene_get(parts->scene, parts->linked_to);
 		if (!link_parts->is_hovered)
 			return;
 	}
@@ -668,7 +673,10 @@ void parts_render_update(void)
 {
 	if (pe_dirty) {
 		struct parts *p;
-		PARTS_LIST_FOREACH(p) {
+		TAILQ_FOREACH(p, &parts_main_scene.parts, parts_list_entry) {
+			scene_sprite_dirty(&p->sp);
+		}
+		TAILQ_FOREACH(p, &parts_back_scene.parts, parts_list_entry) {
 			scene_sprite_dirty(&p->sp);
 		}
 		pe_dirty = false;
