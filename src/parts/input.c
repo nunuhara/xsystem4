@@ -14,6 +14,8 @@
  * along with this program; if not, see <http://gnu.org/licenses/>.
  */
 
+#include <string.h>
+
 #include "system4.h"
 #include "system4/string.h"
 
@@ -44,6 +46,33 @@ static bool is_dragging = false;
 static Point drag_initial_pos;
 static Point drag_start_cursor;
 static struct parts *drop_target = NULL;
+
+static bool whole_keys[VK_NR_KEYCODES];
+
+static void parts_update_whole_input(void)
+{
+	if (!parts_began_click || !parts_multi_controller)
+		return;
+	for (int code = 1; code < VK_NR_KEYCODES; code++) {
+		bool down = key_is_down(code);
+		if (down && !whole_keys[code])
+			parts_msg_push(NULL, PARTS_MSG_KEY_TRIGGER, "i", code);
+		if (down) {
+			parts_msg_push(NULL, PARTS_MSG_KEY_DOWN, "i", code);
+			if (!whole_keys[code])
+				parts_msg_push(NULL, PARTS_MSG_KEY_PRESS, "i", code);
+		} else if (whole_keys[code]) {
+			parts_msg_push(NULL, PARTS_MSG_KEY_UP, "i", code);
+		}
+		whole_keys[code] = down;
+	}
+	int forward, back;
+	mouse_get_wheel(&forward, &back);
+	if (forward || back) {
+		// Do not clear the wheel count here. The game script clears it.
+		parts_msg_push(NULL, PARTS_MSG_MOUSE_WHEEL, "ii", forward, back);
+	}
+}
 
 static bool parts_hittest(struct parts *parts, int state, Point pos)
 {
@@ -190,6 +219,7 @@ void PE_UpdateInputState(int passed_time)
 	Point cur_pos;
 	bool cur_clicking = key_is_down(VK_LBUTTON);
 	mouse_get_pos(&cur_pos.x, &cur_pos.y);
+	parts_update_whole_input();
 
 	bool hover_consumed = false;
 	bool click_consumed = false;
@@ -370,6 +400,7 @@ void PE_EndInput(void)
 	PARTS_LIST_FOREACH(parts) {
 		parts_widget_end_input(parts);
 	}
+	memset(whole_keys, 0, sizeof(whole_keys));
 	clicked_parts = 0;
 	drag_state_reset();
 }

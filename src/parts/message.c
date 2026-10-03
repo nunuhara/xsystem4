@@ -53,8 +53,10 @@ void parts_msg_push(struct parts* parts, int type, const char *fmt, ...)
 		return;
 
 	struct parts_message *msg = xmalloc(sizeof(*msg));
-	msg->parts_no = parts->no;
-	msg->delegate_index = parts->delegate_index;
+	// If parts == NULL, the message is not for a specific part and has parts
+	// number 0 and delegate index -1.
+	msg->parts_no = parts ? parts->no : 0;
+	msg->delegate_index = parts ? parts->delegate_index : -1;
 	msg->type = type;
 	msg->nr_variables = 0;
 
