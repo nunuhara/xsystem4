@@ -218,6 +218,26 @@ bool PE_SetFont(int parts_no, int type, int size, int r, int g, int b, float bol
 	return true;
 }
 
+void PE_GetFont(int parts_no, int *type, int *size, int *r, int *g, int *b,
+		float *bold_weight, int *edge_r, int *edge_g, int *edge_b,
+		float *edge_weight, int state)
+{
+	if (!parts_state_valid(--state))
+		return;
+
+	struct text_style *ts = &parts_get_text(parts_get(parts_no), state)->ts;
+	*type = ts->face;
+	*size = ts->size;
+	*r = ts->color.r;
+	*g = ts->color.g;
+	*b = ts->color.b;
+	*bold_weight = ts->bold_width;
+	*edge_r = ts->edge_color.r;
+	*edge_g = ts->edge_color.g;
+	*edge_b = ts->edge_color.b;
+	*edge_weight = text_style_edge_width(ts);
+}
+
 bool PE_SetPartsFontType(int parts_no, int type, int state)
 {
 	if (!parts_state_valid(--state))
@@ -326,6 +346,14 @@ bool PE_SetTextCharSpace(int parts_no, int char_space, int state)
 	return true;
 }
 
+int PE_GetTextCharSpace(int parts_no, int state)
+{
+	if (!parts_state_valid(--state))
+		return 0;
+
+	return parts_get_text(parts_get(parts_no), state)->ts.font_spacing;
+}
+
 bool PE_SetTextLineSpace(int parts_no, int line_space, int state)
 {
 	if (!parts_state_valid(--state))
@@ -338,6 +366,14 @@ bool PE_SetTextLineSpace(int parts_no, int line_space, int state)
 	text->line_space = line_space;
 	parts_text_rerender(parts, text);
 	return true;
+}
+
+int PE_GetTextLineSpace(int parts_no, int state)
+{
+	if (!parts_state_valid(--state))
+		return 0;
+
+	return parts_get_text(parts_get(parts_no), state)->line_space;
 }
 
 
