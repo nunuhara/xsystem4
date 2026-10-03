@@ -110,6 +110,13 @@ void parts_flat_free(struct parts_flat *f)
 			gfx_delete_texture(&f->textures[i]);
 		free(f->textures);
 	}
+	if (f->cg_replacement_names) {
+		for (size_t i = 0; i < f->nr_libraries; i++) {
+			if (f->cg_replacement_names[i])
+				free_string(f->cg_replacement_names[i]);
+		}
+		free(f->cg_replacement_names);
+	}
 	if (f->stop_motion_frames) {
 		for (size_t i = 0; i < f->nr_libraries; i++)
 			free(f->stop_motion_frames[i].lib_indices);
@@ -893,6 +900,48 @@ bool PE_SetPartsFlat(int parts_no, struct string *filename, int state)
 		return true;
 	}
 	return false;
+}
+
+bool parts_flat_change_cg(struct parts_flat *f, struct string *old_name, struct string *new_name)
+{
+	struct cg *cg = NULL;
+	for (size_t i = 0; i < f->nr_libraries; i++) {
+		struct flat_library *lib = &f->flat->libraries[i];
+		if (lib->type != FLAT_LIB_CG || strcmp(lib->name->text, old_name->text))
+			continue;
+
+		if (!cg) {
+			cg = asset_cg_load_by_name(new_name->text, NULL);
+			if (!cg)
+				return false;
+			if (!f->cg_replacement_names)
+				f->cg_replacement_names = xcalloc(f->nr_libraries, sizeof(struct string *));
+		}
+
+		struct string *name = string_dup(new_name);
+		if (f->cg_replacement_names[i])
+			free_string(f->cg_replacement_names[i]);
+		f->cg_replacement_names[i] = name;
+
+		gfx_delete_texture(&f->textures[i]);
+		gfx_init_texture_with_cg(&f->textures[i], cg);
+	}
+	if (cg) {
+		cg_free(cg);
+		return true;
+	}
+	return false;
+}
+
+void PE_ChangeFlatCG(int parts_no, struct string *old_name, struct string *new_name, int state)
+{
+	if (!parts_state_valid(--state))
+		return;
+
+	struct parts *parts = parts_get(parts_no);
+	struct parts_flat *f = parts_get_flat(parts, state);
+	if (parts_flat_change_cg(f, old_name, new_name))
+		parts_dirty(parts);
 }
 
 bool PE_IsPartsFlatEnd(int parts_no, int state)
