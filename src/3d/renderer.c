@@ -1181,12 +1181,10 @@ static void render_outlines(struct RE_plugin *plugin, mat4 view_transform)
 	glCullFace(GL_FRONT);
 	for (int i = 0; i < plugin->nr_instances; i++) {
 		struct RE_instance *inst = plugin->instances[i];
-		if (!inst || !inst->draw)
-			continue;
-		if (!inst->draw_edge)
+		if (!inst || !inst->model || !inst->draw || !inst->draw_edge)
 			continue;
 		struct model *model = inst->model;
-		if (inst->model && model->nr_bones > 0) {
+		if (model->nr_bones > 0) {
 			glUniform1i(or->has_bones, GL_TRUE);
 			glBindBufferBase(GL_UNIFORM_BUFFER, BONE_TRANSFORMS_BINDING, inst->bone_transforms_ubo);
 		} else {
