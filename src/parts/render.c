@@ -25,6 +25,7 @@
 #include "system4/flat.h"
 
 #include "gfx/gfx.h"
+#include "reign.h"
 #include "sact.h"
 #include "scene.h"
 #include "sprite.h"
@@ -485,6 +486,9 @@ static void parts_render_flat(struct parts *parts, struct parts_flat *f)
 static void parts_render_3dlayer(struct parts *parts, struct parts_3dlayer *l)
 {
 	if (l->sprite_no < 0)
+		return;
+	struct RE_plugin *plugin = RE_get_plugin(l->plugin);
+	if (!plugin || plugin->suspended)
 		return;
 	struct sact_sprite *sp = sact_try_get_sprite(l->sprite_no);
 	if (!sp)
