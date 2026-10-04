@@ -445,7 +445,8 @@ void parts_set_global_pos(Point pos)
 	root_params.pos = pos;
 	struct parts *parts;
 	PARTS_LIST_FOREACH(parts) {
-		parts_update_global_pos(parts, root_params.pos);
+		if (!parts->parent)
+			parts_update_global_pos(parts, root_params.pos);
 	}
 	parts_engine_dirty();
 }
