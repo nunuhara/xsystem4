@@ -886,7 +886,7 @@ static bool parts_numeral_update(struct parts *parts, struct parts_numeral *num)
 
 	// copy chars to texture
 	gfx_delete_texture(&num->common.texture);
-	gfx_init_texture_rgba(&num->common.texture, w, h, (SDL_Color){0, 0, 0, 255});
+	gfx_init_texture_rgba(&num->common.texture, w, h, (SDL_Color){0, 0, 0, 0});
 
 	int x = 0;
 	for (int i = nr_chars-1; i>= 0; i--) {
