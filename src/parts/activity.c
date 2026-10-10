@@ -356,7 +356,12 @@ static bool pact_process(struct buffer *r, struct parts *p, int state)
 		pact_skip(r, "iiiiiiib");
 		break;
 	case PARTS_CP_CMD_DRAW_LINE:
-		pact_skip(r, "iiiiiiii");
+		cmd.dx = buffer_read_int32(r);
+		cmd.dy = buffer_read_int32(r);
+		cmd.dx2 = buffer_read_int32(r);
+		cmd.dy2 = buffer_read_int32(r);
+		pact_process_color(r, &cmd);
+		cmd.a = buffer_read_int32(r);
 		break;
 	default:
 		WARNING("Unsupported construction process command %d", cmd.type);

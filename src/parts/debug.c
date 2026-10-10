@@ -117,6 +117,7 @@ static void parts_construction_process_to_json(struct parts_construction_process
 		[PARTS_CP_DRAW_TEXT] = "draw_text",
 		[PARTS_CP_COPY_TEXT] = "copy_text",
 		[PARTS_CP_GRAY_FILTER] = "gray_filter",
+		[PARTS_CP_DRAW_LINE] = "draw_line",
 	};
 
 	cJSON *ops, *tmp;
@@ -157,6 +158,19 @@ static void parts_construction_process_to_json(struct parts_construction_process
 			cJSON_AddNumberToObject(tmp, "g", op->fill.g);
 			cJSON_AddNumberToObject(tmp, "b", op->fill.b);
 			cJSON_AddNumberToObject(tmp, "a", op->fill.a);
+			break;
+		case PARTS_CP_DRAW_LINE:
+			cJSON_AddItemToObjectCS(obj, "p1", tmp = cJSON_CreateObject());
+			cJSON_AddNumberToObject(tmp, "x", op->line.x1);
+			cJSON_AddNumberToObject(tmp, "y", op->line.y1);
+			cJSON_AddItemToObjectCS(obj, "p2", tmp = cJSON_CreateObject());
+			cJSON_AddNumberToObject(tmp, "x", op->line.x2);
+			cJSON_AddNumberToObject(tmp, "y", op->line.y2);
+			cJSON_AddItemToObjectCS(obj, "color", tmp = cJSON_CreateObject());
+			cJSON_AddNumberToObject(tmp, "r", op->line.r);
+			cJSON_AddNumberToObject(tmp, "g", op->line.g);
+			cJSON_AddNumberToObject(tmp, "b", op->line.b);
+			cJSON_AddNumberToObject(tmp, "a", op->line.a);
 			break;
 		case PARTS_CP_DRAW_CUT_CG:
 		case PARTS_CP_COPY_CUT_CG:
@@ -601,6 +615,9 @@ static void parts_list_print(struct parts *parts, int indent)
 				break;
 			case PARTS_CP_GRAY_FILTER:
 				sys_message(" gray-filter");
+				break;
+			case PARTS_CP_DRAW_LINE:
+				sys_message(" draw-line");
 				break;
 			}
 		}

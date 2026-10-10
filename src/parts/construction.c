@@ -39,6 +39,7 @@ void parts_cp_op_free(struct parts_cp_op *op)
 	case PARTS_CP_FILL_AMAP:
 	case PARTS_CP_FILL_WITH_ALPHA:
 	case PARTS_CP_DRAW_RECT:
+	case PARTS_CP_DRAW_LINE:
 	case PARTS_CP_GRAY_FILTER:
 		break;
 	case PARTS_CP_CG:
@@ -193,6 +194,24 @@ bool PE_AddDrawRectToPartsConstructionProcess(int parts_no, int x, int y, int w,
 	op->fill = (struct parts_cp_fill) {
 		.x = x, .y = y, .w = w, .h = h,
 		.r = r, .g = g, .b = b, .a = 255
+	};
+
+	parts_add_cp_op(cproc, op);
+	return true;
+}
+
+bool PE_AddDrawLineToPartsConstructionProcess(int parts_no, int x1, int y1, int x2, int y2,
+		int r, int g, int b, int a, int state)
+{
+	if (!parts_state_valid(--state))
+		return false;
+
+	struct parts_construction_process *cproc = get_cproc(parts_no, state);
+	struct parts_cp_op *op = xcalloc(1, sizeof(struct parts_cp_op));
+	op->type = PARTS_CP_DRAW_LINE;
+	op->line = (struct parts_cp_line) {
+		.x1 = x1, .y1 = y1, .x2 = x2, .y2 = y2,
+		.r = r, .g = g, .b = b, .a = a
 	};
 
 	parts_add_cp_op(cproc, op);
@@ -412,7 +431,8 @@ void PE_add_construct_process(int parts_no, int state, const struct parts_cp_com
 		WARNING("AddConstructProcess: MulFilter unimplemented");
 		break;
 	case PARTS_CP_CMD_DRAW_LINE:
-		WARNING("AddConstructProcess: DrawLine unimplemented");
+		PE_AddDrawLineToPartsConstructionProcess(parts_no,
+				cmd->dx, cmd->dy, cmd->dx2, cmd->dy2, cmd->r, cmd->g, cmd->b, cmd->a, state);
 		break;
 	default:
 		WARNING("AddConstructProcess: unknown command %d", cmd->type);
@@ -496,6 +516,15 @@ static bool build_draw_rect(struct parts_construction_process *cproc, struct par
 	gfx_draw_line(&cproc->common.texture, op->x, op->y, op->x, y2, op->r, op->g, op->b);
 	gfx_draw_line(&cproc->common.texture, x2, op->y, x2, y2, op->r, op->g, op->b);
 	gfx_draw_line(&cproc->common.texture, op->x, y2, x2, y2, op->r, op->g, op->b);
+	return true;
+}
+
+static bool build_draw_line(struct parts_construction_process *cproc, struct parts_cp_line *op)
+{
+	if (!cproc->common.texture.handle)
+		return false;
+	gfx_draw_line(&cproc->common.texture, op->x1, op->y1, op->x2, op->y2, op->r, op->g, op->b);
+	gfx_draw_line_to_amap(&cproc->common.texture, op->x1, op->y1, op->x2, op->y2, op->a);
 	return true;
 }
 
@@ -606,6 +635,10 @@ bool parts_build_construction_process(struct parts *parts,
 			break;
 		case PARTS_CP_DRAW_RECT:
 			if (!build_draw_rect(cproc, &op->fill))
+				return false;
+			break;
+		case PARTS_CP_DRAW_LINE:
+			if (!build_draw_line(cproc, &op->line))
 				return false;
 			break;
 		case PARTS_CP_DRAW_CUT_CG:

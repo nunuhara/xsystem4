@@ -199,7 +199,8 @@ enum parts_cp_op_type {
 	PARTS_CP_COPY_TEXT,
 	PARTS_CP_GRAY_FILTER,
 	PARTS_CP_FILL_WITH_ALPHA,
-#define PARTS_NR_CP_TYPES (PARTS_CP_FILL_WITH_ALPHA+1)
+	PARTS_CP_DRAW_LINE,
+#define PARTS_NR_CP_TYPES (PARTS_CP_DRAW_LINE+1)
 };
 
 struct parts_cp_create {
@@ -213,6 +214,11 @@ struct parts_cp_cg {
 
 struct parts_cp_fill {
 	int x, y, w, h;
+	int r, g, b, a;
+};
+
+struct parts_cp_line {
+	int x1, y1, x2, y2;
 	int r, g, b, a;
 };
 
@@ -242,6 +248,7 @@ struct parts_cp_op {
 		struct parts_cp_create create;
 		struct parts_cp_cg cg;
 		struct parts_cp_fill fill;
+		struct parts_cp_line line;
 		struct parts_cp_cut_cg cut_cg;
 		struct parts_cp_text text;
 		struct parts_cp_filter filter;

@@ -226,6 +226,16 @@ static void save_parts_cp_op(struct iarray_writer *w, struct parts_cp_op *op)
 		iarray_write(w, op->fill.b);
 		iarray_write(w, op->fill.a);
 		break;
+	case PARTS_CP_DRAW_LINE:
+		iarray_write(w, op->line.x1);
+		iarray_write(w, op->line.y1);
+		iarray_write(w, op->line.x2);
+		iarray_write(w, op->line.y2);
+		iarray_write(w, op->line.r);
+		iarray_write(w, op->line.g);
+		iarray_write(w, op->line.b);
+		iarray_write(w, op->line.a);
+		break;
 	case PARTS_CP_DRAW_CUT_CG:
 	case PARTS_CP_COPY_CUT_CG:
 		iarray_write_string(w, op->cut_cg.cg_name);
@@ -300,6 +310,16 @@ static struct parts_cp_op *load_parts_cp_op(struct iarray_reader *r, int version
 		op->fill.g = iarray_read(r);
 		op->fill.b = iarray_read(r);
 		op->fill.a = iarray_read(r);
+		break;
+	case PARTS_CP_DRAW_LINE:
+		op->line.x1 = iarray_read(r);
+		op->line.y1 = iarray_read(r);
+		op->line.x2 = iarray_read(r);
+		op->line.y2 = iarray_read(r);
+		op->line.r = iarray_read(r);
+		op->line.g = iarray_read(r);
+		op->line.b = iarray_read(r);
+		op->line.a = iarray_read(r);
 		break;
 	case PARTS_CP_DRAW_CUT_CG:
 	case PARTS_CP_COPY_CUT_CG:

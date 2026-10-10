@@ -178,7 +178,7 @@ struct parts_cp_command {
 	enum parts_cp_command_type type;
 	int interp_type;
 	int sx, sy, sw, sh;
-	int dx, dy, dw, dh;
+	int dx, dy, dx2, dy2, dw, dh;
 	int r, g, b, a;
 	int char_space, line_space;
 	int font_type, font_size;
@@ -203,6 +203,8 @@ bool PE_AddFillWithAlphaToPartsConstructionProcess(int parts_no, int x, int y, i
 		int r, int g, int b, int a, int state);
 bool PE_AddDrawRectToPartsConstructionProcess(int parts_no, int x, int y, int w, int h,
 		int r, int g, int b, int state);
+bool PE_AddDrawLineToPartsConstructionProcess(int parts_no, int x1, int y1, int x2, int y2,
+		int r, int g, int b, int a, int state);
 bool PE_AddDrawCutCGToPartsConstructionProcess(int parts_no, struct string *cg_name,
 		int dx, int dy, int dw, int dh, int sx, int sy, int sw, int sh, int interp_type, int state);
 bool PE_AddCopyCutCGToPartsConstructionProcess(int parts_no, struct string *cg_name,
