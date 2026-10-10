@@ -380,6 +380,17 @@ static int PartsEngine_PartsFunc(int func_id, struct page **array_int,
 		REQUIRE_INTS(3);
 		ints[2].i = PE_GetTextLineSpace(ints[0].i, ints[1].i);
 		return 1;
+	case 127:  // void SetNumeralFont(int parts_no, font attributes..., int state)
+		REQUIRE_INTS(10);
+		REQUIRE_FLOATS(2);
+		PE_SetNumeralFont(ints[0].i, ints[1].i, ints[2].i,
+				ints[3].i, ints[4].i, ints[5].i, floats[0].f,
+				ints[6].i, ints[7].i, ints[8].i, floats[1].f, ints[9].i);
+		return 1;
+	case 129:  // void SetNumeralFullPitch(int parts_no, bool full_width, int state)
+		REQUIRE_INTS(3);
+		PE_SetNumeralFullPitch(ints[0].i, !!ints[1].i, ints[2].i);
+		return 1;
 	case 158:  // void SetFlatUpdateSpeedRate(int parts_no, float rate, int state)
 		REQUIRE_INTS(2);
 		REQUIRE_FLOATS(1);

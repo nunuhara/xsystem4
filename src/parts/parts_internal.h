@@ -158,12 +158,16 @@ enum parts_numeral_font_type {
 	PARTS_NUMERAL_FONT_COMBINED = 1,
 	// each digit has a separate CG (CG numbers stored in `width` member)
 	PARTS_NUMERAL_FONT_SEPARATE2 = 2,
+	// digits rendered with a font (`ts` and `full_width` members)
+	PARTS_NUMERAL_FONT_TEXT = 3,
 };
 
 struct parts_numeral_font {
 	enum parts_numeral_font_type type;
 	int cg_no;
 	int width[12];
+	struct text_style ts;
+	bool full_width;
 	Texture cg[12];
 };
 
@@ -175,6 +179,7 @@ struct parts_numeral {
 	int show_comma;
 	int length;
 	int font_no;
+	bool full_width;
 };
 
 struct parts_gauge {

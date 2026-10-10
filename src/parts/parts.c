@@ -15,6 +15,8 @@
  */
 
 #include <assert.h>
+#include <math.h>
+#include <string.h>
 
 #include "system4.h"
 #include "system4/cg.h"
@@ -746,6 +748,24 @@ void parts_numeral_font_init(struct parts_numeral_font *font)
 		}
 		gfx_delete_texture(&t);
 		cg_free(cg);
+	} else if (font->type == PARTS_NUMERAL_FONT_TEXT) {
+		static const char *half_width_glyphs[12] = {
+			"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "-", ","
+		};
+		static const char *full_width_glyphs[12] = {
+			"\x82\x4f", "\x82\x50", "\x82\x51", "\x82\x52", "\x82\x53",
+			"\x82\x54", "\x82\x55", "\x82\x56", "\x82\x57", "\x82\x58",
+			"\x81\x7c", "\x81\x43"
+		};
+		const char **glyphs = font->full_width ? full_width_glyphs : half_width_glyphs;
+		font->ts.font_size = NULL;
+		for (int i = 0; i < 12; i++) {
+			char *ch = (char *)glyphs[i];
+			int width = ceilf(gfx_size_char(&font->ts, ch));
+			int height = text_style_height(&font->ts);
+			gfx_init_texture_rgba(&font->cg[i], width, height, (SDL_Color){0,0,0,0});
+			gfx_render_textf(&font->cg[i], 0, 0, ch, &font->ts, false);
+		}
 	}
 }
 
@@ -833,6 +853,44 @@ static int parts_load_numeral_font_combined(int cg_no, int w[12])
 	font->cg_no = cg_no;
 	font->type = PARTS_NUMERAL_FONT_COMBINED;
 	memcpy(font->width, w, sizeof(int) * 12);
+	parts_numeral_font_init(font);
+	return font_no;
+}
+
+static bool text_style_equal(struct text_style *a, struct text_style *b)
+{
+	return a->face == b->face
+		&& a->size == b->size
+		&& a->bold_width == b->bold_width
+		&& a->weight == b->weight
+		&& a->edge_left == b->edge_left
+		&& a->edge_up == b->edge_up
+		&& a->edge_right == b->edge_right
+		&& a->edge_down == b->edge_down
+		&& !memcmp(&a->color, &b->color, sizeof(SDL_Color))
+		&& !memcmp(&a->edge_color, &b->edge_color, sizeof(SDL_Color));
+}
+
+static int parts_load_numeral_font_text(struct text_style *ts, bool full_width)
+{
+	for (int i = 0; i < parts_nr_numeral_fonts; i++) {
+		struct parts_numeral_font *font = &parts_numeral_fonts[i];
+		if (font->type == PARTS_NUMERAL_FONT_TEXT && font->full_width == full_width
+				&& text_style_equal(&font->ts, ts))
+			return i;
+	}
+
+	int font_no = parts_nr_numeral_fonts++;
+	parts_numeral_fonts = xrealloc_array(parts_numeral_fonts, font_no, font_no + 1,
+			sizeof(struct parts_numeral_font));
+	struct parts_numeral_font *font = &parts_numeral_fonts[font_no];
+	font->type = PARTS_NUMERAL_FONT_TEXT;
+	font->cg_no = -1;
+	for (int i = 0; i < 12; i++) {
+		font->width[i] = -1;
+	}
+	font->ts = *ts;
+	font->full_width = full_width;
 	parts_numeral_font_init(font);
 	return font_no;
 }
@@ -1646,6 +1704,56 @@ bool PE_SetNumeralLinkedCGNumberWidthWidthList(int parts_no, struct string *cg_n
 	struct parts_numeral *n = parts_get_numeral(parts_get(parts_no), state);
 	n->font_no = parts_load_numeral_font_combined(no, w);
 	return true;
+}
+
+static uint8_t color_clamp(int v)
+{
+	return min(255, max(0, v));
+}
+
+void PE_SetNumeralFont(int parts_no, int type, int size, int r, int g, int b,
+		float bold_weight, int edge_r, int edge_g, int edge_b, float edge_weight, int state)
+{
+	if (!parts_state_valid(--state))
+		return;
+
+	struct parts *parts = parts_get(parts_no);
+	struct parts_numeral *num = parts_get_numeral(parts, state);
+	struct text_style ts = default_text_style;
+	ts.face = type;
+	ts.size = size;
+	ts.color = (SDL_Color) { color_clamp(r), color_clamp(g), color_clamp(b), 255 };
+	ts.weight = bold_weight * 1000;
+	ts.bold_width = bold_weight;
+	ts.edge_color = (SDL_Color) {
+		color_clamp(edge_r), color_clamp(edge_g), color_clamp(edge_b), 255
+	};
+	text_style_set_edge_width(&ts, edge_weight);
+
+	int font_no = parts_load_numeral_font_text(&ts, num->full_width);
+	if (num->font_no != font_no) {
+		num->font_no = font_no;
+		parts_numeral_update(parts, num);
+	}
+}
+
+void PE_SetNumeralFullPitch(int parts_no, bool full_width, int state)
+{
+	if (!parts_state_valid(--state))
+		return;
+
+	struct parts *parts = parts_get(parts_no);
+	struct parts_numeral *num = parts_get_numeral(parts, state);
+	if (num->full_width == full_width)
+		return;
+	num->full_width = full_width;
+	if (num->font_no < 0 || parts_numeral_fonts[num->font_no].type != PARTS_NUMERAL_FONT_TEXT)
+		return;
+
+	struct text_style ts = parts_numeral_fonts[num->font_no].ts;
+	num->font_no = parts_load_numeral_font_text(&ts, full_width);
+	parts_numeral_update(parts, num);
+	return;
 }
 
 bool PE_SetNumeralNumber(int parts_no, int n, int state)
