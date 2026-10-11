@@ -516,7 +516,7 @@ static int emitter_get_birth_count(int birth_frame, int create_count,
 	int active_frames = frame_count - particle_lifetime + 1;
 	if (active_frames <= 1)
 		return create_count;
-	if (create_count == 1)
+	if (create_count <= 1)
 		return birth_frame == 0 ? 1 : 0;
 
 	if (create_count >= active_frames) {
@@ -774,7 +774,7 @@ void parts_flat_align_offset(int align, int w, int h, vec2 out)
 bool parts_flat_emitter_get_align_offset(struct parts_flat *f, int emitter_lib_idx, vec2 out)
 {
 	struct flat_emitter *em = &f->flat->libraries[emitter_lib_idx].emitter;
-	if (em->particle_lifetime <= 0 || em->create_count <= 0)
+	if (em->particle_lifetime <= 0)
 		return false;
 	if (f->flat->hdr.fps <= 0)
 		return false;
