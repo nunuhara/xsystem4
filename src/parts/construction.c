@@ -599,69 +599,54 @@ static bool build_gray_filter(struct parts_construction_process *cproc, struct p
 	return true;
 }
 
+static bool build_op(struct parts *parts, struct parts_construction_process *cproc,
+		struct parts_cp_op *op)
+{
+	switch (op->type) {
+	case PARTS_CP_CREATE:
+		return build_create(parts, cproc, &op->create);
+	case PARTS_CP_CREATE_PIXEL_ONLY:
+		return build_create_pixel_only(parts, cproc, &op->create);
+	case PARTS_CP_CG:
+		return build_cg(parts, cproc, &op->cg);
+	case PARTS_CP_FILL:
+		return build_fill(cproc, &op->fill);
+	case PARTS_CP_FILL_ALPHA_COLOR:
+		return build_fill_alpha_color(cproc, &op->fill);
+	case PARTS_CP_FILL_AMAP:
+		return build_fill_amap(cproc, &op->fill);
+	case PARTS_CP_FILL_WITH_ALPHA:
+		return build_fill_with_alpha(cproc, &op->fill);
+	case PARTS_CP_DRAW_RECT:
+		return build_draw_rect(cproc, &op->fill);
+	case PARTS_CP_DRAW_LINE:
+		return build_draw_line(cproc, &op->line);
+	case PARTS_CP_DRAW_CUT_CG:
+		return build_draw_cut_cg(cproc, &op->cut_cg);
+	case PARTS_CP_COPY_CUT_CG:
+		return build_copy_cut_cg(cproc, &op->cut_cg);
+	case PARTS_CP_DRAW_TEXT:
+		return build_draw_text(cproc, &op->text);
+	case PARTS_CP_COPY_TEXT:
+		return build_copy_text(cproc, &op->text);
+	case PARTS_CP_GRAY_FILTER:
+		return build_gray_filter(cproc, &op->filter);
+	}
+	return true;
+}
+
 bool parts_build_construction_process(struct parts *parts,
 		struct parts_construction_process *cproc)
 {
-	struct parts_cp_op *op;
-	TAILQ_FOREACH(op, &cproc->ops, entry) {
-		switch (op->type) {
-		case PARTS_CP_CREATE:
-			if (!build_create(parts, cproc, &op->create))
-				return false;
-			break;
-		case PARTS_CP_CREATE_PIXEL_ONLY:
-			if (!build_create_pixel_only(parts, cproc, &op->create))
-				return false;
-			break;
-		case PARTS_CP_CG:
-			if (!build_cg(parts, cproc, &op->cg))
-				return false;
-			break;
-		case PARTS_CP_FILL:
-			if (!build_fill(cproc, &op->fill))
-				return false;
-			break;
-		case PARTS_CP_FILL_ALPHA_COLOR:
-			if (!build_fill_alpha_color(cproc, &op->fill))
-				return false;
-			break;
-		case PARTS_CP_FILL_AMAP:
-			if (!build_fill_amap(cproc, &op->fill))
-				return false;
-			break;
-		case PARTS_CP_FILL_WITH_ALPHA:
-			if (!build_fill_with_alpha(cproc, &op->fill))
-				return false;
-			break;
-		case PARTS_CP_DRAW_RECT:
-			if (!build_draw_rect(cproc, &op->fill))
-				return false;
-			break;
-		case PARTS_CP_DRAW_LINE:
-			if (!build_draw_line(cproc, &op->line))
-				return false;
-			break;
-		case PARTS_CP_DRAW_CUT_CG:
-			if (!build_draw_cut_cg(cproc, &op->cut_cg))
-				return false;
-			break;
-		case PARTS_CP_COPY_CUT_CG:
-			if (!build_copy_cut_cg(cproc, &op->cut_cg))
-				return false;
-			break;
-		case PARTS_CP_DRAW_TEXT:
-			if (!build_draw_text(cproc, &op->text))
-				return false;
-			break;
-		case PARTS_CP_COPY_TEXT:
-			if (!build_copy_text(cproc, &op->text))
-				return false;
-			break;
-		case PARTS_CP_GRAY_FILTER:
-			if (!build_gray_filter(cproc, &op->filter))
-				return false;
-			break;
+	struct parts_cp_op *op = cproc->last_built
+		? TAILQ_NEXT(cproc->last_built, entry)
+		: TAILQ_FIRST(&cproc->ops);
+	for (; op; op = TAILQ_NEXT(op, entry)) {
+		if (!build_op(parts, cproc, op)) {
+			cproc->last_built = NULL;
+			return false;
 		}
+		cproc->last_built = op;
 	}
 	parts_dirty(parts);
 	return true;
@@ -684,6 +669,7 @@ bool parts_clear_construction_process(struct parts_construction_process *cproc)
 		TAILQ_REMOVE(&cproc->ops, op, entry);
 		parts_cp_op_free(op);
 	}
+	cproc->last_built = NULL;
 	return true;
 }
 

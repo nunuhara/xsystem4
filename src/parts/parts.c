@@ -269,6 +269,7 @@ void parts_sprite_reset(struct parts_sprite *sprite, enum parts_sprite_type type
 		break;
 	case PARTS_SPRITE_CONSTRUCTION_PROCESS:
 		TAILQ_INIT(&sprite->cproc.ops);
+		sprite->cproc.last_built = NULL;
 		break;
 	case PARTS_SPRITE_HGAUGE:
 	case PARTS_SPRITE_VGAUGE:
