@@ -564,11 +564,37 @@ static bool build_copy_cut_cg(struct parts_construction_process *cproc, struct p
 	return true;
 }
 
+static void build_text(struct parts_construction_process *cproc, struct parts_cp_text *op,
+		bool blend)
+{
+	struct string *text = string_dup(op->text);
+	char *line = text->text;
+	int y = op->y;
+	for (;;) {
+		char *end = strchr(line, '\n');
+		if (end)
+			*end = 0;
+		if (!blend) {
+			int w = ceilf(gfx_size_text(&op->style, line));
+			int h = ceilf(op->style.size + op->style.edge_up + op->style.edge_down);
+			gfx_fill_with_alpha(&cproc->common.texture, op->x, y, w, h,
+					op->style.edge_color.r, op->style.edge_color.g,
+					op->style.edge_color.b, 0);
+		}
+		gfx_render_text(&cproc->common.texture, op->x, y, line, &op->style, blend);
+		if (!end)
+			break;
+		line = end + 1;
+		y += text_style_height(&op->style) + op->line_space;
+	}
+	free_string(text);
+}
+
 static bool build_draw_text(struct parts_construction_process *cproc, struct parts_cp_text *op)
 {
 	if (!cproc->common.texture.handle)
 		return false;
-	gfx_render_text(&cproc->common.texture, op->x, op->y, op->text->text, &op->style, true);
+	build_text(cproc, op, true);
 	return true;
 }
 
@@ -576,11 +602,7 @@ static bool build_copy_text(struct parts_construction_process *cproc, struct par
 {
 	if (!cproc->common.texture.handle)
 		return false;
-	int w = ceilf(gfx_size_text (&op->style, op->text->text));
-	int h = ceilf(op->style.size + op->style.edge_up + op->style.edge_down);
-	gfx_fill_with_alpha(&cproc->common.texture, op->x, op->y, w, h,
-			op->style.edge_color.r, op->style.edge_color.g, op->style.edge_color.b, 0);
-	gfx_render_text(&cproc->common.texture, op->x, op->y, op->text->text, &op->style, false);
+	build_text(cproc, op, false);
 	return true;
 }
 
