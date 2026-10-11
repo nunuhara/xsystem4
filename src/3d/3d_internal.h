@@ -863,6 +863,7 @@ struct collider {
 	uint32_t nr_edges;
 	vec3 *path_points;
 	uint32_t nr_path_points;
+	bool raycast_only;
 };
 
 struct collider *collider_create(struct pol_mesh *mesh);
@@ -880,5 +881,6 @@ bool check_collision_multi(struct placed_collider *colliders, int nr_colliders, 
 bool collider_raycast(struct collider *collider, vec3 origin, vec3 direction, vec3 out);
 bool collider_find_path(struct collider *collider, vec3 start, vec3 goal, mat4 vp_transform);
 bool collider_optimize_path(struct collider *collider);
+struct collider *collider_merge(struct collider **colliders, vec3 *offsets, int nr_colliders);
 
 #endif /* SYSTEM4_3D_3D_INTERNAL_H */
