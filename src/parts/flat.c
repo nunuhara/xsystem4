@@ -55,6 +55,12 @@ enum emitter_parent_key_mode {
 	EMITTER_PARENT_KEY_ANCESTOR_AT_BIRTH = 2,
 };
 
+enum emitter_inherit_mode {
+	EMITTER_INHERIT_NONE     = 0,
+	EMITTER_INHERIT_CURRENT  = 1,
+	EMITTER_INHERIT_AT_BIRTH = 2,
+};
+
 static inline float mt_next(struct mt19937 *mt)
 {
 	return mt19937_genrand(mt) / 4294967296.0f;
@@ -717,6 +723,55 @@ static void emitter_calc_trajectory(int age, struct flat_emitter *em,
 			displacement += move_length * norm_t;
 	}
 	glm_vec2_scale(dir, displacement, out);
+}
+
+// Build the emitter layer key that a particle born at `birth` sees at the
+// frame of `cur`. In SELECTIVE mode, a property whose inherit flag is
+// EMITTER_INHERIT_CURRENT comes from `cur` and other properties come from
+// `birth`. In ANCESTOR_CURRENT mode, all properties come from `cur`.
+void parts_flat_emitter_merge_key(const struct flat_emitter *em,
+		const struct flat_key_data_graphic *birth,
+		const struct flat_key_data_graphic *cur,
+		struct flat_key_data_graphic *out)
+{
+	if (em->parent_key_mode == EMITTER_PARENT_KEY_ANCESTOR_CURRENT) {
+		*out = *cur;
+		return;
+	}
+	*out = *birth;
+	if (em->parent_key_mode != EMITTER_PARENT_KEY_SELECTIVE)
+		return;
+	if (em->pos_track_mode == EMITTER_INHERIT_CURRENT) {
+		out->pos_x = cur->pos_x;
+		out->pos_y = cur->pos_y;
+	}
+	if (em->inherit_alpha == EMITTER_INHERIT_CURRENT)
+		out->alpha = cur->alpha;
+	if (em->inherit_rotation == EMITTER_INHERIT_CURRENT) {
+		out->angle_x = cur->angle_x;
+		out->angle_y = cur->angle_y;
+		out->angle_z = cur->angle_z;
+	}
+	if (em->inherit_scale == EMITTER_INHERIT_CURRENT) {
+		out->scale_x = cur->scale_x;
+		out->scale_y = cur->scale_y;
+	}
+	if (em->inherit_add_color == EMITTER_INHERIT_CURRENT) {
+		out->add_r = cur->add_r;
+		out->add_g = cur->add_g;
+		out->add_b = cur->add_b;
+	}
+	if (em->inherit_mul_color == EMITTER_INHERIT_CURRENT) {
+		out->mul_r = cur->mul_r;
+		out->mul_g = cur->mul_g;
+		out->mul_b = cur->mul_b;
+	}
+	if (em->inherit_draw_filter == EMITTER_INHERIT_CURRENT)
+		out->draw_filter = cur->draw_filter;
+	if (em->inherit_reverse_lr == EMITTER_INHERIT_CURRENT)
+		out->reverse_lr = cur->reverse_lr;
+	if (em->inherit_reverse_tb == EMITTER_INHERIT_CURRENT)
+		out->reverse_tb = cur->reverse_tb;
 }
 
 // Resolve the per-frame emitter layer properties (pos, alpha, colors, reverse

@@ -807,6 +807,10 @@ void parts_flat_build_layer_matrix(const struct flat_key_data_graphic *key,
 		mat4 out);
 void parts_flat_build_emitter_base_matrix(const struct flat_emitter *em,
 		const struct flat_key_stack *stack, mat4 out);
+void parts_flat_emitter_merge_key(const struct flat_emitter *em,
+		const struct flat_key_data_graphic *birth,
+		const struct flat_key_data_graphic *cur,
+		struct flat_key_data_graphic *out);
 void parts_flat_emitter_resolve_layer(
 		const struct flat_emitter *em,
 		const struct flat_key_data_graphic *key,

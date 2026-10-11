@@ -288,19 +288,16 @@ static void render_flat_emitter(struct parts *parts, struct parts_flat *f,
 	for (int birth_frame = min_birth; birth_frame <= max_birth; birth_frame++) {
 		int age = local - birth_frame;
 
-		// Use the birth frame's key transform so particles stay at their
-		// birth position while the emitter moves.
-		struct flat_key_data_graphic *birth_key = &keys[birth_frame];
-		float layer_alpha = parent_alpha * birth_key->alpha / 255.0f;
+		struct flat_key_data_graphic key;
+		parts_flat_emitter_merge_key(em, &keys[birth_frame], &keys[local], &key);
+		float layer_alpha = parent_alpha * key.alpha / 255.0f;
 
 		struct flat_emitter_layer_effective eff;
-		parts_flat_emitter_resolve_layer(em, birth_key,
+		parts_flat_emitter_resolve_layer(em, &key,
 				parts_alpha, layer_alpha, &eff);
 
-		// Build per-birth-frame layer matrix from birth_key and the emitter's
-		// inherit_* flags.
 		mat4 layer_m;
-		parts_flat_build_layer_matrix(birth_key, eff.pos,
+		parts_flat_build_layer_matrix(&key, eff.pos,
 				eff.use_rotation, eff.use_scale, eff.use_origin,
 				eff.reverse_lr, eff.reverse_tb,
 				layer_m);
