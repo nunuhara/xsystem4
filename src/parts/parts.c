@@ -387,7 +387,6 @@ static Point calculate_offset(int mode, int w, int h)
 
 /*
  * Should be called when:
- *   - position (parts->pos) changes
  *   - width or height changes
  *   - origin mode changes
  */
@@ -401,13 +400,13 @@ static void parts_common_recalculate_hitbox(struct parts *parts, struct parts_co
 		SDL_IntersectRect(&r, &common->surface_area, &common->hitbox);
 		common->origin_offset.x -= common->surface_area.x;
 		common->origin_offset.y -= common->surface_area.y;
-		common->hitbox.x += parts->local.pos.x + common->origin_offset.x;
-		common->hitbox.y += parts->local.pos.y + common->origin_offset.y;
+		common->hitbox.x += common->origin_offset.x;
+		common->hitbox.y += common->origin_offset.y;
 	} else {
 		common->origin_offset = calculate_offset(parts->origin_mode, common->w, common->h);
 		common->hitbox = (Rectangle) {
-			.x = parts->local.pos.x + common->origin_offset.x,
-			.y = parts->local.pos.y + common->origin_offset.y,
+			.x = common->origin_offset.x,
+			.y = common->origin_offset.y,
 			.w = common->w,
 			.h = common->h,
 		};
@@ -419,6 +418,24 @@ void parts_recalculate_hitbox(struct parts *parts)
 	for (int i = 0; i < PARTS_NR_STATES; i++) {
 		parts_common_recalculate_hitbox(parts, &parts->sprites[i].common);
 	}
+}
+
+Rectangle parts_get_hitbox(struct parts *parts, enum parts_state state)
+{
+	Rectangle *r = &parts->sprites[state].common.hitbox;
+	Point pos = parts->local.pos;
+	if (parts->parent) {
+		pos.x += parts->parent->global.pos.x;
+		pos.y += parts->parent->global.pos.y;
+	}
+	float sx = parts->global.scale.x;
+	float sy = parts->global.scale.y;
+	return (Rectangle) {
+		.x = pos.x + lroundf(r->x * sx),
+		.y = pos.y + lroundf(r->y * sy),
+		.w = lroundf(r->w * sx),
+		.h = lroundf(r->h * sy),
+	};
 }
 
 static void parts_update_global_pos(struct parts *parts, Point parent_pos)
@@ -438,7 +455,6 @@ void parts_set_pos(struct parts *parts, Point pos)
 {
 	parts->local.pos.x = pos.x;
 	parts->local.pos.y = pos.y;
-	parts_recalculate_hitbox(parts);
 	parts_update_global_pos(parts, parts->parent ? parts->parent->global.pos : root_params.pos);
 	parts_dirty(parts);
 }
@@ -588,7 +604,6 @@ static void parts_update_global_scale_x(struct parts *parts, float parent_scale_
 void parts_set_scale_x(struct parts *parts, float mag)
 {
 	parts->local.scale.x = mag;
-	parts_recalculate_hitbox(parts);
 	parts_update_global_scale_x(parts, parts->parent ? parts->parent->global.scale.x : 1.0f);
 	parts_dirty(parts);
 }
@@ -606,7 +621,6 @@ static void parts_update_global_scale_y(struct parts *parts, float parent_scale_
 void parts_set_scale_y(struct parts *parts, float mag)
 {
 	parts->local.scale.y = mag;
-	parts_recalculate_hitbox(parts);
 	parts_update_global_scale_y(parts, parts->parent ? parts->parent->global.scale.y : 1.0f);
 	parts_dirty(parts);
 }
@@ -1962,22 +1976,14 @@ int PE_GetPartsUpperLeftPosX(int parts_no, int state)
 {
 	if (!parts_state_valid(--state))
 		return 0;
-	struct parts *parts = parts_get(parts_no);
-	int x = parts->sprites[state].common.hitbox.x;
-	if (parts->parent)
-		x += parts->parent->global.pos.x;
-	return x;
+	return parts_get_hitbox(parts_get(parts_no), state).x;
 }
 
 int PE_GetPartsUpperLeftPosY(int parts_no, int state)
 {
 	if (!parts_state_valid(--state))
 		return 0;
-	struct parts *parts = parts_get(parts_no);
-	int y = parts->sprites[state].common.hitbox.y;
-	if (parts->parent)
-		y += parts->parent->global.pos.y;
-	return y;
+	return parts_get_hitbox(parts_get(parts_no), state).y;
 }
 
 int PE_GetPartsZ(int parts_no)

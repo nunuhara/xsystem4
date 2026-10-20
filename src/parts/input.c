@@ -76,11 +76,7 @@ static void parts_update_whole_input(void)
 
 static bool parts_hittest(struct parts *parts, int state, Point pos)
 {
-	Rectangle hitbox = parts->sprites[state].common.hitbox;
-	if (parts->parent) {
-		hitbox.x += parts->parent->global.pos.x;
-		hitbox.y += parts->parent->global.pos.y;
-	}
+	Rectangle hitbox = parts_get_hitbox(parts, state);
 	return SDL_PointInRect(&pos, &hitbox);
 }
 

@@ -596,6 +596,7 @@ struct parts_flash *parts_get_flash(struct parts *parts, int state);
 struct parts_flat *parts_get_flat(struct parts *parts, int state);
 struct parts_movie *parts_get_movie(struct parts *parts, int state);
 struct parts_3dlayer *parts_get_3dlayer(struct parts *parts, int state);
+Rectangle parts_get_hitbox(struct parts *parts, enum parts_state state);
 void parts_set_pos(struct parts *parts, Point pos);
 void parts_set_global_pos(Point pos);
 void parts_set_dims(struct parts *parts, struct parts_common *common, int w, int h);
