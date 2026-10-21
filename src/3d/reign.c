@@ -336,9 +336,11 @@ bool RE_plugin_suspend(struct RE_plugin *plugin)
 	if (!plugin)
 		return false;
 	plugin->suspended = true;
-	struct sact_sprite *sp = sact_try_get_sprite(plugin->sprite);
-	if (sp)
-		sprite_set_show(sp, false);
+	if (plugin->version < RE_SEAL_PLUGIN) {
+		struct sact_sprite *sp = sact_try_get_sprite(plugin->sprite);
+		if (sp)
+			sprite_set_show(sp, false);
+	}
 	return true;
 }
 
@@ -347,9 +349,11 @@ bool RE_plugin_resume(struct RE_plugin *plugin)
 	if (!plugin)
 		return false;
 	plugin->suspended = false;
-	struct sact_sprite *sp = sact_try_get_sprite(plugin->sprite);
-	if (sp)
-		sprite_set_show(sp, true);
+	if (plugin->version < RE_SEAL_PLUGIN) {
+		struct sact_sprite *sp = sact_try_get_sprite(plugin->sprite);
+		if (sp)
+			sprite_set_show(sp, true);
+	}
 	return true;
 }
 
