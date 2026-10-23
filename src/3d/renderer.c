@@ -1440,9 +1440,16 @@ void RE_render(struct sact_sprite *sp)
 	}
 
 	// Render transparent instances, from farthest to nearest.
+	// 3de effects are drawn after all other transparent objects.
 	for (int i = 0; i < plugin->nr_instances; i++) {
 		struct RE_instance *inst = sorted_instances[i];
-		if (!inst)
+		if (!inst || inst->s3de_effect)
+			continue;
+		render_instance(inst, r, view_transform, DRAW_TRANSPARENT);
+	}
+	for (int i = 0; i < plugin->nr_instances; i++) {
+		struct RE_instance *inst = sorted_instances[i];
+		if (!inst || !inst->s3de_effect)
 			continue;
 		render_instance(inst, r, view_transform, DRAW_TRANSPARENT);
 	}
