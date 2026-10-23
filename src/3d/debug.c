@@ -66,7 +66,7 @@ static const char *fog_type_name(enum RE_fog_type type)
 
 static cJSON *motion_to_json(struct motion *m)
 {
-	if (m->instance->type == RE_ITYPE_BILLBOARD) {
+	if (m->instance->type == RE_ITYPE_BILLBOARD || m->instance->type == RE_ITYPE_PARTICLE_EFFECT) {
 		cJSON *obj = cJSON_CreateObject();
 		cJSON_AddStringToObject(obj, "state", motion_state_name(m->state));
 		cJSON_AddNumberToObject(obj, "frame", m->current_frame);
