@@ -412,7 +412,8 @@ static void load_parts_flat(struct iarray_reader *r, struct parts *parts,
 			free_string(new_name);
 		}
 	}
-	flat->needs_advance = true;
+	// The first advance after a load stays at frame 0.
+	flat->pending_seek_delta = 1 + flat->end_frame;
 }
 
 static void save_parts_3dlayer(struct iarray_writer *w, struct parts_3dlayer *l)
