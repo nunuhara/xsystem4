@@ -64,6 +64,7 @@ struct asset_manager {
 	bool (*exists_by_name)(struct asset_manager *manager, const char *name, int *id_out);
 	struct archive_data *(*get_by_id)(struct asset_manager *manager, int id);
 	struct archive_data *(*get_by_name)(struct asset_manager *manager, const char *name, int *id_out);
+	void (*for_each)(struct asset_manager *manager, void (*iter)(struct archive_data *data, void *user), void *user);
 };
 
 // XXX: also used for AFAv1 in Daiteikoku, Shaman's Sanctuary
@@ -121,6 +122,15 @@ struct archive_data *asset_get_by_name(enum asset_type type, const char *name, i
 	if (!assets[type]->get_by_name)
 		ERROR("get_by_name not supported on this archive type");
 	return assets[type]->get_by_name(assets[type], name, id_out);
+}
+
+void asset_for_each(enum asset_type type, void (*iter)(struct archive_data *data, void *user), void *user)
+{
+	if (!assets[type])
+		return;
+	if (!assets[type]->for_each)
+		ERROR("for_each not supported on this archive type");
+	assets[type]->for_each(assets[type], iter, user);
 }
 
 struct cg *asset_cg_load(int id)
@@ -254,6 +264,15 @@ static bool afa_exists_by_name(struct asset_manager *_manager, const char *name,
 	return false;
 }
 
+static void afa_for_each(struct asset_manager *_manager, void (*iter)(struct archive_data *data, void *user), void *user)
+{
+	struct asset_manager_afa *manager = (struct asset_manager_afa*)_manager;
+
+	for (unsigned i = 0; i < MAX_ARCHIVES && manager->archives[i]; i++) {
+		archive_for_each(&manager->archives[i]->ar, iter, user);
+	}
+}
+
 static void _ald_init(enum asset_type type, struct archive *ar)
 {
 	struct asset_manager_ald *manager = xcalloc(1, sizeof(struct asset_manager_ald));
@@ -262,6 +281,7 @@ static void _ald_init(enum asset_type type, struct archive *ar)
 	manager->manager.load_archive = NULL;
 	manager->manager.exists_by_name = NULL;
 	manager->manager.get_by_name = NULL;
+	manager->manager.for_each = NULL;
 	manager->archive = ar;
 	assets[type] = &manager->manager;
 }
@@ -303,6 +323,7 @@ static void afa_init(enum asset_type type, char *file)
 	manager->manager.get_by_id = afa_get_by_id;
 	manager->manager.exists_by_name = afa_exists_by_name;
 	manager->manager.get_by_name = afa_get_by_name;
+	manager->manager.for_each = afa_for_each;
 	manager->archives[0] = ar;
 	assets[type] = &manager->manager;
 
