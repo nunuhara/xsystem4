@@ -31,12 +31,22 @@
 static struct mt19937 mt;
 static bool mt_initialized;
 
+static void Math_SetSeed(int seed)
+{
+	mt19937_init(&mt, (uint32_t)seed | 1);
+	mt19937_genrand(&mt);  // the original engine discards the first value
+	mt_initialized = true;
+}
+
+static void Math_SetSeedByCurrentTime(void)
+{
+	Math_SetSeed(time(NULL));
+}
+
 static uint32_t math_genrand(void)
 {
-	if (!mt_initialized) {
-		mt19937_init(&mt, 4357);
-		mt_initialized = true;
-	}
+	if (!mt_initialized)
+		Math_SetSeedByCurrentTime();
 	return mt19937_genrand(&mt);
 }
 
@@ -76,18 +86,6 @@ static float Math_Sin(float x)
 static float Math_Tan(float x)
 {
 	return tanf(deg2rad(x));
-}
-
-static void Math_SetSeed(int seed)
-{
-	mt19937_init(&mt, (uint32_t)seed | 1);
-	mt19937_genrand(&mt);  // the original engine discards the first value
-	mt_initialized = true;
-}
-
-static void Math_SetSeedByCurrentTime(void)
-{
-	Math_SetSeed(time(NULL));
 }
 
 static int Math_Min(int a, int b)
