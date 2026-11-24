@@ -557,6 +557,7 @@ struct parts {
 struct parts_controller_stack {
 	int nr_controllers;
 	int active;  // stack index or PARTS_CONTROLLER_SYSTEM_OVERLAY
+	bool hidden[PARTS_CONTROLLER_SYSTEM_OVERLAY + 1];
 };
 
 // A set of parts with its own parts numbers and controllers.

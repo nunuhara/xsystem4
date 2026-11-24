@@ -302,6 +302,8 @@ bool parts_is_visible_with(struct parts *parts, bool message_window_show)
 {
 	if (!parts->global.show)
 		return false;
+	if (parts_multi_controller && parts->scene->ctrl_stack.hidden[parts->controller_no])
+		return false;
 	for (struct parts *p = parts; p; p = p->parent) {
 		if (p->message_window && !message_window_show)
 			return false;
@@ -1870,6 +1872,8 @@ void PE_ReleaseAllWithoutSystem(struct page **erase_number_list)
 
 	// Drop all normal controllers and add a fresh default one.
 	parts_main_scene.ctrl_stack.nr_controllers = 0;
+	memset(parts_main_scene.ctrl_stack.hidden, 0,
+			PARTS_CONTROLLER_STACK_MAX * sizeof(parts_main_scene.ctrl_stack.hidden[0]));
 	PE_AddController(-1);
 }
 
@@ -1917,8 +1921,23 @@ void PE_SetZ(int parts_no, int z)
 	parts_set_z(parts_get(parts_no), z);
 }
 
+// In multi-controller mode, a parts number in the controller stack index range
+// is a layer ID. The system overlay ID is not a layer ID here, because it can
+// be the same as a real parts number.
+static bool parts_is_layer_id(int parts_no)
+{
+	if (!parts_multi_controller)
+		return false;
+	return parts_no >= 0 && parts_no < parts_main_scene.ctrl_stack.nr_controllers;
+}
+
 void PE_SetShow(int parts_no, bool show)
 {
+	if (parts_is_layer_id(parts_no)) {
+		parts_main_scene.ctrl_stack.hidden[parts_no] = !show;
+		parts_engine_dirty();
+		return;
+	}
 	parts_set_show(parts_get(parts_no), show);
 }
 
@@ -1993,6 +2012,8 @@ int PE_GetPartsZ(int parts_no)
 
 bool PE_GetPartsShow(int parts_no)
 {
+	if (parts_is_layer_id(parts_no))
+		return !parts_main_scene.ctrl_stack.hidden[parts_no];
 	return parts_get(parts_no)->local.show;
 }
 
@@ -2320,6 +2341,7 @@ int PE_AddController(int controller_id)
 
 	int no = ctrl_stack->nr_controllers++;
 	ctrl_stack->active = no;
+	ctrl_stack->hidden[no] = false;
 	return no;
 }
 
@@ -2346,6 +2368,7 @@ void PE_RemoveController(struct page **erase_number_list, int controller_id)
 		p = next;
 	}
 
+	ctrl_stack->hidden[ctrl_no] = false;
 	ctrl_stack->nr_controllers--;
 	if (ctrl_stack->nr_controllers == 0) {
 		PE_AddController(-1);

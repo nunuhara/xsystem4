@@ -26,7 +26,7 @@
 #include "parts_internal.h"
 #include "../hll/iarray.h"
 
-#define CURRENT_SAVE_VERSION 12
+#define CURRENT_SAVE_VERSION 13
 
 static bool want_save_is_back_scene;
 
@@ -1015,6 +1015,9 @@ static bool parts_engine_save(struct page **buffer, bool back_scene, bool save_f
 
 	iarray_write(&w, parts_main_scene.ctrl_stack.active);
 	iarray_write(&w, parts_main_scene.ctrl_stack.nr_controllers);
+	for (int i = 0; i < parts_main_scene.ctrl_stack.nr_controllers; i++) {
+		iarray_write(&w, parts_main_scene.ctrl_stack.hidden[i]);
+	}
 
 	unsigned count_pos = iarray_writer_pos(&w);
 	iarray_write(&w, 0); // size of parts list
@@ -1088,9 +1091,15 @@ static bool parts_engine_load(struct page **buffer, struct parts_scene *scene)
 			load_numeral_fonts(&r);
 	}
 
+	memset(parts_main_scene.ctrl_stack.hidden, 0, sizeof(parts_main_scene.ctrl_stack.hidden));
 	if (version > 3 || (version == 3 && parts_multi_controller)) {
 		scene->ctrl_stack.active = iarray_read(&r);
 		scene->ctrl_stack.nr_controllers = iarray_read(&r);
+		if (version >= 13) {
+			for (int i = 0; i < scene->ctrl_stack.nr_controllers; i++) {
+				scene->ctrl_stack.hidden[i] = iarray_read(&r);
+			}
+		}
 	}
 
 	int nr_parts = iarray_read(&r);
