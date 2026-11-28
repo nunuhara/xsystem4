@@ -116,6 +116,7 @@ void PE_SetInputState(int parts_no, int state);
 int PE_GetInputState(int parts_no);
 bool PE_SetPartsRectangleDetectionSize(int parts_no, int w, int h, int state);
 bool PE_SetPartsCGDetectionSize(int parts_no, struct string *cg_name, int state);
+void PE_set_want_save_is_back_scene(bool enabled);
 bool PE_Save(struct page **buffer);
 bool PE_SaveWithoutHideParts(struct page **buffer);
 bool PE_Load(struct page **buffer);

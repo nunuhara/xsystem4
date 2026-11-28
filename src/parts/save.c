@@ -25,7 +25,14 @@
 #include "parts_internal.h"
 #include "../hll/iarray.h"
 
-#define CURRENT_SAVE_VERSION 9
+#define CURRENT_SAVE_VERSION 10
+
+static bool want_save_is_back_scene;
+
+void PE_set_want_save_is_back_scene(bool enabled)
+{
+	want_save_is_back_scene = enabled;
+}
 
 // Old save data can store a layout box as this sprite type.
 #define LEGACY_SPRITE_LAYOUTBOX 12
@@ -787,6 +794,7 @@ static void save_parts(struct iarray_writer *w, struct parts *parts)
 	iarray_write(w, parts->draggable);
 	for (int i = 0; i < PARTS_NR_STATES; i++)
 		iarray_write_string_or_null(w, parts->sound_names[i]);
+	iarray_write(w, parts->want_save);
 
 	unsigned motion_count_pos = iarray_writer_pos(w);
 	iarray_write(w, 0); // size of motion list
@@ -842,6 +850,8 @@ static void load_parts(struct iarray_reader *r, int version)
 		for (int i = 0; i < PARTS_NR_STATES; i++)
 			parts->sound_names[i] = iarray_read_string_or_null(r);
 	}
+	if (version >= 10)
+		parts->want_save = iarray_read(r);
 
 	int motion_count = iarray_read(r);
 	for (int i = 0; i < motion_count; i++) {
@@ -909,7 +919,7 @@ static bool parts_engine_save(struct page **buffer, bool save_hidden)
 	PARTS_LIST_FOREACH(parts) {
 		if (!save_hidden && !parts->global.show)
 			continue;
-		if (!parts->want_save)
+		if (!want_save_is_back_scene && !parts->want_save)
 			continue;
 		save_parts(&w, parts);
 		count++;

@@ -1025,5 +1025,8 @@ static void PartsEngine_PreLink(void)
 	if (get_fun(libno, "AddController")) {
 		PE_enable_multi_controller();
 	}
+	if (get_fun(libno, "SaveBackScene")) {
+		PE_set_want_save_is_back_scene(true);
+	}
 	parts_func_uses_rance9_ids = ain_get_function(ain, "PARTS_GetLayerIndex") < 0;
 }
