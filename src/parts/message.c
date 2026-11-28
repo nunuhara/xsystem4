@@ -113,7 +113,12 @@ int PE_GetMessagePartsNumber(void)
 int PE_GetMessageDelegateIndex(void)
 {
 	struct parts_message *msg = STAILQ_FIRST(&msg_queue);
-	return msg ? msg->delegate_index : -1;
+	if (!msg)
+		return -1;
+	if (msg->delegate_index >= 0)
+		return msg->delegate_index;
+	struct parts *p = parts_try_get(msg->parts_no);
+	return p ? p->delegate_index : -1;
 }
 
 int PE_GetMessageVariableCount(void)
