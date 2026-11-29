@@ -83,6 +83,13 @@ jobs:
             mingw-w64-x86_64-libsndfile
             mingw-w64-x86_64-glew
 
+      # libturbojpeg.a 3.2.1 and libz.a both define z_errmsg, which causes a link error.
+      # TODO: Remove this step when a fixed package is available.
+      # https://github.com/libjpeg-turbo/libjpeg-turbo/commit/fa224ebee479046c179605a7070e02f81910c786
+      - name: Downgrade libjpeg-turbo
+        run: |
+          pacman --noconfirm -U https://mirror.msys2.org/mingw/mingw64/mingw-w64-x86_64-libjpeg-turbo-3.2.0-1-any.pkg.tar.zst
+
       - name: Cache FFmpeg
         id: cache-ffmpeg
         uses: actions/cache@v4
