@@ -20,6 +20,10 @@
 #include <stdint.h>
 #include <stdio.h>
 #ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOGDI
+#define NOUSER
+#define NOMINMAX
 #include <windows.h>
 #else
 #include <sys/utsname.h>
@@ -28,10 +32,6 @@
 #ifdef __linux__
 #include <sys/sysinfo.h>
 #endif
-#if (defined(__i386__) || defined(__x86_64__)) && defined(__GNUC__)
-#include <cpuid.h>
-#endif
-
 #include "system4/ain.h"
 #include "system4/string.h"
 #include "system4/utfsjis.h"
@@ -45,6 +45,10 @@
 #include "xsystem4.h"
 #include "hll.h"
 #include "system4/file.h"
+
+#if (defined(__i386__) || defined(__x86_64__)) && defined(__GNUC__)
+#include <cpuid.h>
+#endif
 
 static int SystemService_GetMixerName(int n, struct string **name)
 {
