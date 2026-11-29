@@ -993,6 +993,7 @@ static enum opcode execute_instruction(enum opcode opcode)
 		stack_push(v);
 		break;
 	}
+	case CHECKUDO:
 	case DELETE: {
 		int slot = stack_pop().i;
 		if (slot != -1)
