@@ -66,6 +66,8 @@ jobs:
           update: true
           install: >-
             base-devel
+            flex
+            bison
             git
             nasm
             diffutils
