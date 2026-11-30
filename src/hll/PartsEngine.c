@@ -973,13 +973,13 @@ HLL_LIBRARY(PartsEngine,
 	    HLL_TODO_EXPORT(Parts_GetRubyCharSpace, PartsEngine_Parts_GetRubyCharSpace),
 	    HLL_TODO_EXPORT(Parts_JumpFlatLabel, PartsEngine_Parts_JumpFlatLabel),
 	    HLL_TODO_EXPORT(Parts_PlaySound, PartsEngine_Parts_PlaySound),
-	    HLL_TODO_EXPORT(ClearBackScene, PartsEngine_ClearBackScene),
-	    HLL_TODO_EXPORT(SetFontColorForBackScene, PartsEngine_SetFontColorForBackScene),
-	    HLL_TODO_EXPORT(SetMulColorForBackScene, PartsEngine_SetMulColorForBackScene),
-	    HLL_TODO_EXPORT(SetAlphaForBackScene, PartsEngine_SetAlphaForBackScene),
-	    HLL_TODO_EXPORT(SetShowForBackScene, PartsEngine_SetShowForBackScene),
-	    HLL_TODO_EXPORT(SaveBackScene, PartsEngine_SaveBackScene),
-	    HLL_TODO_EXPORT(LoadBackScene, PartsEngine_LoadBackScene)
+	    HLL_EXPORT(ClearBackScene, PE_ClearBackScene),
+	    HLL_EXPORT(SetFontColorForBackScene, PE_SetFontColorForBackScene),
+	    HLL_EXPORT(SetMulColorForBackScene, PE_SetMulColorForBackScene),
+	    HLL_EXPORT(SetAlphaForBackScene, PE_SetAlphaForBackScene),
+	    HLL_EXPORT(SetShowForBackScene, PE_SetShowForBackScene),
+	    HLL_EXPORT(SaveBackScene, PE_SaveBackScene),
+	    HLL_EXPORT(LoadBackScene, PE_LoadBackScene)
 	    );
 
 static struct ain_hll_function *get_fun(int libno, const char *name)
@@ -1024,6 +1024,9 @@ static void PartsEngine_PreLink(void)
 	}
 	if (get_fun(libno, "AddController")) {
 		PE_enable_multi_controller();
+	}
+	if (get_fun(libno, "SaveBackScene")) {
+		PE_set_want_save_is_back_scene(true);
 	}
 	parts_func_uses_rance9_ids = ain_get_function(ain, "PARTS_GetLayerIndex") < 0;
 }
