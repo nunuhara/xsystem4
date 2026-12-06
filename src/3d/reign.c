@@ -300,6 +300,7 @@ void RE_plugin_free(struct RE_plugin *plugin)
 	ht_free(plugin->effect_cache);
 	for (int i = 0; i < RE_NR_BACK_CGS; i++)
 		RE_back_cg_destroy(&plugin->back_cg[i]);
+	free(plugin->path_points);
 	xfree_aligned(plugin);
 }
 
@@ -906,6 +907,43 @@ bool RE_plugin_calc_2d_detection(struct RE_plugin *plugin, vec3 start, vec3 end,
 	}
 	free(colliders);
 	return true;
+}
+
+bool RE_plugin_find_path(struct RE_plugin *plugin, vec3 start, vec3 goal)
+{
+	if (!plugin)
+		return false;
+
+	struct collider **colliders = xcalloc(plugin->nr_instances + 1, sizeof(struct collider *));
+	vec3 *offsets = xcalloc(plugin->nr_instances + 1, sizeof(vec3));
+	int nr_colliders = 0;
+	for (int i = 0; i < plugin->nr_instances; i++) {
+		struct RE_instance *inst = plugin->instances[i];
+		if (!inst || !inst->model || !inst->model->collider || inst->model->collider->raycast_only)
+			continue;
+		colliders[nr_colliders] = inst->model->collider;
+		glm_vec3_copy(inst->pos, offsets[nr_colliders]);
+		nr_colliders++;
+	}
+	struct collider *merged = collider_merge(colliders, offsets, nr_colliders);
+	free(offsets);
+	free(colliders);
+
+	mat4 vp_transform;
+	RE_calc_view_matrix(&plugin->camera, NULL, vp_transform);
+	glm_mat4_mul(plugin->proj_transform, vp_transform, vp_transform);
+	free(plugin->path_points);
+	plugin->path_points = NULL;
+	plugin->nr_path_points = 0;
+	bool found = collider_find_path(merged, start, goal, vp_transform);
+	if (found) {
+		collider_optimize_path(merged);
+		plugin->path_points = merged->path_points;
+		plugin->nr_path_points = merged->nr_path_points;
+		merged->path_points = NULL;
+	}
+	collider_free(merged);
+	return found;
 }
 
 bool RE_plugin_calc_2d_detection_intersect_eye_vector(struct RE_plugin *plugin, int view_x, int view_y, vec3 out)

@@ -186,6 +186,8 @@ struct RE_plugin {
 	float edge_length;
 	float edge_reduction_rate;
 	vec3 edge_color;
+	vec3 *path_points;
+	int nr_path_points;
 };
 
 struct RE_instance {
@@ -284,6 +286,7 @@ bool RE_instance_optimize_path_line(struct RE_instance *instance);
 bool RE_instance_calc_path_finder_intersect_eye_vec(struct RE_instance *instance, int mouse_x, int mouse_y, vec3 out);
 float RE_plugin_calc_2d_detection_height(struct RE_plugin *plugin, float x, float z);
 bool RE_plugin_calc_2d_detection(struct RE_plugin *plugin, vec3 start, vec3 end, float radius, vec3 out);
+bool RE_plugin_find_path(struct RE_plugin *plugin, vec3 start, vec3 goal);
 bool RE_plugin_calc_2d_detection_intersect_eye_vector(struct RE_plugin *plugin, int view_x, int view_y, vec3 out);
 bool RE_plugin_transform_pos_to_view_pos(struct RE_plugin *plugin, float x, float y, float z, int *view_x, int *view_y);
 bool RE_plugin_get_camera_z_vector(struct RE_plugin *plugin, vec3 out);
