@@ -478,6 +478,7 @@ struct parts {
 	// The entry of the parts in the scene. It must be the first member. It is
 	// not related to sprites[].
 	struct sprite sp;
+	struct parts_scene *scene;
 	enum parts_type type;
 	union {
 		struct parts_button *button;
@@ -527,13 +528,11 @@ struct parts {
 	int controller_no;
 };
 
-#define PARTS_LIST_FOREACH(iter) TAILQ_FOREACH(iter, &parts_list, parts_list_entry)
-#define PARTS_LIST_FOREACH_REVERSE(iter) TAILQ_FOREACH_REVERSE(iter, &parts_list, parts_list, parts_list_entry)
+#define PARTS_LIST_FOREACH(iter) TAILQ_FOREACH(iter, &parts_main_scene.parts, parts_list_entry)
+#define PARTS_LIST_FOREACH_REVERSE(iter) TAILQ_FOREACH_REVERSE(iter, &parts_main_scene.parts, parts_list, parts_list_entry)
 #define PARTS_FOREACH_CHILD(iter, parent) TAILQ_FOREACH(iter, &parent->children, child_list_entry)
 
 // parts.c
-extern struct parts_list parts_list;
-
 // Controllers are identified by their position in the stack (0 = bottom). The
 // system overlay controller lives outside the stack.
 #define PARTS_CONTROLLER_STACK_MAX 10000
@@ -543,11 +542,31 @@ struct parts_controller_stack {
 	int nr_controllers;
 	int active;  // stack index or PARTS_CONTROLLER_SYSTEM_OVERLAY
 };
-extern struct parts_controller_stack ctrl_stack;
+
+// A set of parts with its own parts numbers and controllers.
+struct parts_scene {
+	struct parts_list parts;
+	struct parts_list dirty;
+	struct hash_table *table;
+	struct parts_controller_stack ctrl_stack;
+};
+extern struct parts_scene parts_main_scene;
+extern struct parts_scene parts_back_scene;
 extern bool parts_multi_controller;
 
-struct parts *parts_try_get(int parts_no);
-struct parts *parts_get(int parts_no);
+struct parts *parts_scene_try_get(struct parts_scene *scene, int parts_no);
+struct parts *parts_scene_get(struct parts_scene *scene, int parts_no);
+
+static inline struct parts *parts_try_get(int parts_no)
+{
+	return parts_scene_try_get(&parts_main_scene, parts_no);
+}
+
+static inline struct parts *parts_get(int parts_no)
+{
+	return parts_scene_get(&parts_main_scene, parts_no);
+}
+
 struct parts_sprite *parts_get_sprite(struct parts *parts, int state,
 		enum parts_sprite_type type);
 struct parts_cg *parts_get_cg(struct parts *parts, int state);
@@ -568,10 +587,16 @@ void parts_set_scale_x(struct parts *parts, float mag);
 void parts_set_scale_y(struct parts *parts, float mag);
 void parts_set_rotation_z(struct parts *parts, float rot);
 void parts_set_alpha(struct parts *parts, int alpha);
+void parts_set_show(struct parts *parts, bool show);
+void parts_set_multiply_color(struct parts *parts, SDL_Color color);
 void parts_set_state(struct parts *parts, enum parts_state state);
 void parts_set_parent(struct parts *parts, struct parts *parent);
+bool parts_is_visible(struct parts *parts);
+bool parts_is_visible_with(struct parts *parts, bool message_window_show);
 void parts_release(int parts_no);
 void parts_release_all(void);
+void parts_scene_release(struct parts_scene *scene, int parts_no);
+void parts_scene_release_all(struct parts_scene *scene);
 void parts_set_surface_area(struct parts *parts, struct parts_common *common, int x, int y, int w, int h);
 extern bool parts_message_window_show;
 
@@ -582,7 +607,6 @@ extern int parts_nr_numeral_fonts;
 void parts_list_resort(struct parts *parts);
 void parts_component_dirty(struct parts *parts);
 void parts_recalculate_hitbox(struct parts *parts);
-bool parts_is_visible(struct parts *parts);
 void parts_sprite_reset(struct parts_sprite *sprite, enum parts_sprite_type type);
 bool parts_cg_set(struct parts *parts, struct parts_cg *cg, struct string *cg_name);
 bool parts_cg_set_by_index(struct parts *parts, struct parts_cg *cg, int cg_no);
@@ -601,6 +625,7 @@ bool parts_3dlayer_create_plugin(struct parts_3dlayer *l);
 
 // text.c
 void parts_text_free(struct parts_text *t);
+void parts_set_font_color(struct parts *parts, int r, int g, int b, int state);
 struct string *parts_text_line_get(struct parts_text_line *line);
 struct string *parts_text_get(struct parts_text *t);
 

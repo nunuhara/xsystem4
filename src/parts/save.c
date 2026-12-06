@@ -25,7 +25,14 @@
 #include "parts_internal.h"
 #include "../hll/iarray.h"
 
-#define CURRENT_SAVE_VERSION 9
+#define CURRENT_SAVE_VERSION 10
+
+static bool want_save_is_back_scene;
+
+void PE_set_want_save_is_back_scene(bool enabled)
+{
+	want_save_is_back_scene = enabled;
+}
 
 // Old save data can store a layout box as this sprite type.
 #define LEGACY_SPRITE_LAYOUTBOX 12
@@ -787,6 +794,7 @@ static void save_parts(struct iarray_writer *w, struct parts *parts)
 	iarray_write(w, parts->draggable);
 	for (int i = 0; i < PARTS_NR_STATES; i++)
 		iarray_write_string_or_null(w, parts->sound_names[i]);
+	iarray_write(w, parts->want_save);
 
 	unsigned motion_count_pos = iarray_writer_pos(w);
 	iarray_write(w, 0); // size of motion list
@@ -803,10 +811,10 @@ static void save_parts(struct iarray_writer *w, struct parts *parts)
 	save_parts_widget(w, parts);
 }
 
-static void load_parts(struct iarray_reader *r, int version)
+static void load_parts(struct iarray_reader *r, int version, struct parts_scene *scene)
 {
 	int no = iarray_read(r);
-	struct parts *parts = parts_get(no);
+	struct parts *parts = parts_scene_get(scene, no);
 	parts->state = iarray_read(r);
 	for (int i = 0; i < PARTS_NR_STATES; i++) {
 		load_parts_sprite(r, parts, &parts->sprites[i], version);
@@ -842,6 +850,8 @@ static void load_parts(struct iarray_reader *r, int version)
 		for (int i = 0; i < PARTS_NR_STATES; i++)
 			parts->sound_names[i] = iarray_read_string_or_null(r);
 	}
+	if (version >= 10)
+		parts->want_save = iarray_read(r);
 
 	int motion_count = iarray_read(r);
 	for (int i = 0; i < motion_count; i++) {
@@ -887,7 +897,17 @@ static void load_numeral_fonts(struct iarray_reader *r)
 	}
 }
 
-static bool parts_engine_save(struct page **buffer, bool save_hidden)
+static bool parts_should_save(struct parts *parts, bool back_scene)
+{
+	if (back_scene)
+		return parts->want_save && parts_is_visible_with(parts, true);
+	// When want_save selects the back scene parts, a normal save includes all parts.
+	if (want_save_is_back_scene)
+		return true;
+	return parts->want_save;
+}
+
+static bool parts_engine_save(struct page **buffer, bool back_scene, bool save_fonts)
 {
 	// get parts into clean state first
 	PE_UpdateComponent(0);
@@ -895,11 +915,13 @@ static bool parts_engine_save(struct page **buffer, bool save_hidden)
 	struct iarray_writer w;
 	iarray_init_writer(&w, "XPE");
 	iarray_write(&w, CURRENT_SAVE_VERSION);
-	if (CURRENT_SAVE_VERSION > 1)
+	if (save_fonts)
 		save_numeral_fonts(&w);
+	else
+		iarray_write(&w, 0);
 
-	iarray_write(&w, ctrl_stack.active);
-	iarray_write(&w, ctrl_stack.nr_controllers);
+	iarray_write(&w, parts_main_scene.ctrl_stack.active);
+	iarray_write(&w, parts_main_scene.ctrl_stack.nr_controllers);
 
 	unsigned count_pos = iarray_writer_pos(&w);
 	iarray_write(&w, 0); // size of parts list
@@ -907,9 +929,7 @@ static bool parts_engine_save(struct page **buffer, bool save_hidden)
 	unsigned count = 0;
 	struct parts *parts;
 	PARTS_LIST_FOREACH(parts) {
-		if (!save_hidden && !parts->global.show)
-			continue;
-		if (!parts->want_save)
+		if (!parts_should_save(parts, back_scene))
 			continue;
 		save_parts(&w, parts);
 		count++;
@@ -927,17 +947,24 @@ static bool parts_engine_save(struct page **buffer, bool save_hidden)
 
 }
 
+bool PE_SaveBackScene(struct page **buffer)
+{
+	// LoadBackScene keeps the current numeral fonts.
+	return parts_engine_save(buffer, true, false);
+}
+
 bool PE_SaveWithoutHideParts(struct page **buffer)
 {
-	return parts_engine_save(buffer, false);
+	// Games before Evenicle use this function to save the back scene.
+	return parts_engine_save(buffer, true, true);
 }
 
 bool PE_Save(struct page **buffer)
 {
-	return parts_engine_save(buffer, true);
+	return parts_engine_save(buffer, false, true);
 }
 
-bool PE_Load(struct page **buffer)
+static bool parts_engine_load(struct page **buffer, struct parts_scene *scene)
 {
 	if (!(*buffer)) {
 		WARNING("savedata array is empty");
@@ -955,14 +982,22 @@ bool PE_Load(struct page **buffer)
 		return false;
 	}
 
-	parts_release_all();
-
-	if (version > 1)
-		load_numeral_fonts(&r);
+	bool back_scene = scene == &parts_back_scene;
+	if (back_scene) {
+		PE_ClearBackScene();
+		if (iarray_read(&r) != 0) {
+			WARNING("back scene data has numeral fonts");
+			return false;
+		}
+	} else {
+		parts_release_all();
+		if (version > 1)
+			load_numeral_fonts(&r);
+	}
 
 	if (version > 3 || (version == 3 && parts_multi_controller)) {
-		ctrl_stack.active = iarray_read(&r);
-		ctrl_stack.nr_controllers = iarray_read(&r);
+		scene->ctrl_stack.active = iarray_read(&r);
+		scene->ctrl_stack.nr_controllers = iarray_read(&r);
 	}
 
 	int nr_parts = iarray_read(&r);
@@ -972,9 +1007,20 @@ bool PE_Load(struct page **buffer)
 	}
 
 	for (int i = 0; i < nr_parts; i++) {
-		load_parts(&r, version);
+		load_parts(&r, version, scene);
 	}
 
-	parts_engine_clean();
+	if (!back_scene)
+		parts_engine_clean();
 	return true;
+}
+
+bool PE_Load(struct page **buffer)
+{
+	return parts_engine_load(buffer, &parts_main_scene);
+}
+
+bool PE_LoadBackScene(struct page **buffer)
+{
+	return parts_engine_load(buffer, &parts_back_scene);
 }

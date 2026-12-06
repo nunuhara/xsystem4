@@ -31,9 +31,14 @@
 #include "parts_internal.h"
 #include "reign.h"
 
-struct parts_list parts_list = TAILQ_HEAD_INITIALIZER(parts_list);
-static struct parts_list dirty_list = TAILQ_HEAD_INITIALIZER(dirty_list);
-static struct hash_table *parts_table = NULL;
+struct parts_scene parts_main_scene = {
+	.parts = TAILQ_HEAD_INITIALIZER(parts_main_scene.parts),
+	.dirty = TAILQ_HEAD_INITIALIZER(parts_main_scene.dirty),
+};
+struct parts_scene parts_back_scene = {
+	.parts = TAILQ_HEAD_INITIALIZER(parts_back_scene.parts),
+	.dirty = TAILQ_HEAD_INITIALIZER(parts_back_scene.dirty),
+};
 
 #define PARTS_PARAMS_INITIALIZER(Z) (struct parts_params) { \
 	.z = Z, \
@@ -49,7 +54,6 @@ static struct hash_table *parts_table = NULL;
 
 static struct parts_params root_params = PARTS_PARAMS_INITIALIZER(0);
 
-struct parts_controller_stack ctrl_stack;
 bool parts_multi_controller;
 
 static void ctrl_stack_init(void);
@@ -88,13 +92,13 @@ void parts_component_dirty(struct parts *parts)
 	if (parts->dirty)
 		return;
 	parts->dirty = true;
-	TAILQ_INSERT_TAIL(&dirty_list, parts, dirty_list_entry);
+	TAILQ_INSERT_TAIL(&parts->scene->dirty, parts, dirty_list_entry);
 }
 
 static void dirty_list_remove(struct parts *parts)
 {
 	if (parts->dirty)
-		TAILQ_REMOVE(&dirty_list, parts, dirty_list_entry);
+		TAILQ_REMOVE(&parts->scene->dirty, parts, dirty_list_entry);
 }
 
 static int parts_get_sp_z(struct parts *parts)
@@ -102,6 +106,9 @@ static int parts_get_sp_z(struct parts *parts)
 	if (!parts_multi_controller)
 		return parts->global.z;
 	// The system overlay controller sorts above any in-stack controller.
+	// Back scene parts sort below all main scene parts.
+	if (parts->scene == &parts_back_scene)
+		return parts->controller_no - (PARTS_CONTROLLER_SYSTEM_OVERLAY + 1);
 	return parts->controller_no;
 }
 
@@ -119,7 +126,7 @@ static void parts_list_insert(struct parts *parts)
 	parts->sp.z = z;
 	parts->sp.z2 = z2;
 	struct parts *p;
-	PARTS_LIST_FOREACH(p) {
+	TAILQ_FOREACH(p, &parts->scene->parts, parts_list_entry) {
 		int pz = parts_get_sp_z(p);
 		int pz2 = parts_get_sp_z2(p);
 		if (pz > z || (pz == z && pz2 > z2)) {
@@ -127,7 +134,7 @@ static void parts_list_insert(struct parts *parts)
 			goto done;
 		}
 	}
-	TAILQ_INSERT_TAIL(&parts_list, parts, parts_list_entry);
+	TAILQ_INSERT_TAIL(&parts->scene->parts, parts, parts_list_entry);
 done:
 	parts_engine_dirty();
 	scene_register_sprite(&parts->sp);
@@ -135,7 +142,7 @@ done:
 
 static void parts_list_remove(struct parts *parts)
 {
-	TAILQ_REMOVE(&parts_list, parts, parts_list_entry);
+	TAILQ_REMOVE(&parts->scene->parts, parts, parts_list_entry);
 	scene_unregister_sprite(&parts->sp);
 }
 
@@ -146,23 +153,21 @@ void parts_list_resort(struct parts *parts)
 	parts_list_insert(parts);
 }
 
-struct parts *parts_try_get(int parts_no)
+struct parts *parts_scene_try_get(struct parts_scene *scene, int parts_no)
 {
-	struct ht_slot *slot = ht_put_int(parts_table, parts_no, NULL);
-	if (slot->value)
-		return slot->value;
-	return NULL;
+	return ht_get_int(scene->table, parts_no, NULL);
 }
 
-struct parts *parts_get(int parts_no)
+struct parts *parts_scene_get(struct parts_scene *scene, int parts_no)
 {
-	struct ht_slot *slot = ht_put_int(parts_table, parts_no, NULL);
+	struct ht_slot *slot = ht_put_int(scene->table, parts_no, NULL);
 	if (slot->value)
 		return slot->value;
 
 	struct parts *parts = parts_alloc();
+	parts->scene = scene;
 	parts->no = parts_no;
-	parts->controller_no = ctrl_stack.active;
+	parts->controller_no = scene->ctrl_stack.active;
 	slot->value = parts;
 	parts_list_insert(parts);
 	return parts;
@@ -170,7 +175,7 @@ struct parts *parts_get(int parts_no)
 
 bool parts_exists(int parts_no)
 {
-	return !!ht_get_int(parts_table, parts_no, NULL);
+	return !!parts_try_get(parts_no);
 }
 
 static void parts_sprite_free(struct parts_sprite *sprite)
@@ -287,12 +292,18 @@ void parts_sprite_reset(struct parts_sprite *sprite, enum parts_sprite_type type
 
 bool parts_is_visible(struct parts *parts)
 {
+	return parts_is_visible_with(parts, parts_message_window_show);
+}
+
+bool parts_is_visible_with(struct parts *parts, bool message_window_show)
+{
 	if (!parts->global.show)
 		return false;
 	for (struct parts *p = parts; p; p = p->parent) {
-		if (p->message_window && !parts_message_window_show)
+		if (p->message_window && !message_window_show)
 			return false;
-		struct parts *link = p->checkbox_show_link ? parts_try_get(p->checkbox_show_link) : NULL;
+		struct parts *link = p->checkbox_show_link
+			? parts_scene_try_get(p->scene, p->checkbox_show_link) : NULL;
 		if (link && link->type == PARTS_TYPE_CHECKBOX && !link->widget.checkbox->checked)
 			return false;
 	}
@@ -533,6 +544,16 @@ static void parts_update_global_multiply_color(struct parts *parts, SDL_Color pa
 	PARTS_FOREACH_CHILD(child, parts) {
 		parts_update_global_multiply_color(child, parts->global.multiply_color);
 	}
+}
+
+static SDL_Color make_multiply_color(int r, int g, int b)
+{
+	return (SDL_Color) {
+		min(255, max(0, r)),
+		min(255, max(0, g)),
+		min(255, max(0, b)),
+		255
+	};
 }
 
 void parts_set_multiply_color(struct parts *parts, SDL_Color color)
@@ -960,9 +981,9 @@ static void parts_update_animation(int passed_time)
 	}
 }
 
-void parts_release(int parts_no)
+void parts_scene_release(struct parts_scene *scene, int parts_no)
 {
-	struct ht_slot *slot = ht_put_int(parts_table, parts_no, NULL);
+	struct ht_slot *slot = ht_put_int(scene->table, parts_no, NULL);
 	if (!slot->value)
 		return;
 
@@ -997,12 +1018,22 @@ void parts_release(int parts_no)
 	parts_engine_dirty();
 }
 
+void parts_scene_release_all(struct parts_scene *scene)
+{
+	while (!TAILQ_EMPTY(&scene->parts)) {
+		struct parts *parts = TAILQ_FIRST(&scene->parts);
+		parts_scene_release(scene, parts->no);
+	}
+}
+
+void parts_release(int parts_no)
+{
+	parts_scene_release(&parts_main_scene, parts_no);
+}
+
 void parts_release_all(void)
 {
-	while (!TAILQ_EMPTY(&parts_list)) {
-		struct parts *parts = TAILQ_FIRST(&parts_list);
-		parts_release(parts->no);
-	}
+	parts_scene_release_all(&parts_main_scene);
 
 	for (int i = 0; i < parts_nr_numeral_fonts; i++) {
 		struct parts_numeral_font *font = &parts_numeral_fonts[i];
@@ -1033,7 +1064,8 @@ bool PE_Init(void)
 		return true;
 	// XXX: Oyako Rankan doesn't call ChipmunkSpriteEngine.Init
 	sact_init(16, CHIPMUNK_SPRITE_ENGINE);
-	parts_table = ht_create(1024);
+	parts_main_scene.table = ht_create(1024);
+	parts_back_scene.table = ht_create(1024);
 	parts_render_init();
 	parts_debug_init();
 	ctrl_stack_init();
@@ -1046,6 +1078,7 @@ void PE_Reset(void)
 	PE_ReleaseAllParts();
 	PE_ReleaseMessage();
 	ctrl_stack_init();
+	PE_ClearBackScene();
 	sact_ModuleFini();
 }
 
@@ -1090,7 +1123,7 @@ static void parts_update_component(struct parts *parts)
 	}
 
 	if (parts->dirty) {
-		TAILQ_REMOVE(&dirty_list, parts, dirty_list_entry);
+		TAILQ_REMOVE(&parts->scene->dirty, parts, dirty_list_entry);
 		parts->dirty = false;
 	}
 
@@ -1115,22 +1148,18 @@ void parts_set_parent(struct parts *parts, struct parts *parent)
 		parts_component_dirty(parent);
 }
 
-void PE_UpdateComponent(possibly_unused int passed_time)
+static void parts_scene_update_component(struct parts_scene *scene)
 {
-	// After loading a save, the game script may compute a negative time delta
-	// because it stores an absolute system.GetTime() value in the save data,
-	// which is meaningless across process restarts.
-	if (passed_time < 0)
-		passed_time = 0;
-	while (!TAILQ_EMPTY(&dirty_list)) {
+	while (!TAILQ_EMPTY(&scene->dirty)) {
 		// pop parts object from dirty list
-		struct parts *parts = TAILQ_FIRST(&dirty_list);
-		TAILQ_REMOVE(&dirty_list, parts, dirty_list_entry);
+		struct parts *parts = TAILQ_FIRST(&scene->dirty);
+		TAILQ_REMOVE(&scene->dirty, parts, dirty_list_entry);
 		parts->dirty = false;
 
 		// update parent
 		struct parts *parent;
-		if (parts->pending_parent >= 0 && (parent = parts_try_get(parts->pending_parent)))
+		if (parts->pending_parent >= 0
+				&& (parent = parts_scene_try_get(scene, parts->pending_parent)))
 			parts_set_parent(parts, parent);
 		// TODO: should the child be orphaned if it already has a parent and an invalid
 		//       parent no is given?
@@ -1143,6 +1172,17 @@ void PE_UpdateComponent(possibly_unused int passed_time)
 		// update child params
 		parts_update_component(parts);
 	}
+}
+
+void PE_UpdateComponent(possibly_unused int passed_time)
+{
+	// After loading a save, the game script may compute a negative time delta
+	// because it stores an absolute system.GetTime() value in the save data,
+	// which is meaningless across process restarts.
+	if (passed_time < 0)
+		passed_time = 0;
+	parts_scene_update_component(&parts_back_scene);
+	parts_scene_update_component(&parts_main_scene);
 }
 
 bool parts_message_window_show = true;
@@ -1693,7 +1733,7 @@ void PE_ReleaseAllPartsWithoutSystem(void)
 void PE_ReleaseAllWithoutSystem(struct page **erase_number_list)
 {
 	// Release all parts not belonging to the system overlay controller
-	struct parts *parts = TAILQ_FIRST(&parts_list);
+	struct parts *parts = TAILQ_FIRST(&parts_main_scene.parts);
 	while (parts) {
 		struct parts *next = TAILQ_NEXT(parts, parts_list_entry);
 		if (parts->controller_no != PARTS_CONTROLLER_SYSTEM_OVERLAY) {
@@ -1705,8 +1745,42 @@ void PE_ReleaseAllWithoutSystem(struct page **erase_number_list)
 	}
 
 	// Drop all normal controllers and add a fresh default one.
-	ctrl_stack.nr_controllers = 0;
+	parts_main_scene.ctrl_stack.nr_controllers = 0;
 	PE_AddController(-1);
+}
+
+void PE_ClearBackScene(void)
+{
+	parts_scene_release_all(&parts_back_scene);
+	memset(&parts_back_scene.ctrl_stack, 0, sizeof(parts_back_scene.ctrl_stack));
+}
+
+void PE_SetFontColorForBackScene(int parts_no, int r, int g, int b, int state)
+{
+	struct parts *parts = parts_scene_try_get(&parts_back_scene, parts_no);
+	if (parts && parts_state_valid(--state))
+		parts_set_font_color(parts, r, g, b, state);
+}
+
+void PE_SetMulColorForBackScene(int parts_no, int r, int g, int b)
+{
+	struct parts *parts = parts_scene_try_get(&parts_back_scene, parts_no);
+	if (parts)
+		parts_set_multiply_color(parts, make_multiply_color(r, g, b));
+}
+
+void PE_SetAlphaForBackScene(int parts_no, int alpha)
+{
+	struct parts *parts = parts_scene_try_get(&parts_back_scene, parts_no);
+	if (parts)
+		parts_set_alpha(parts, alpha);
+}
+
+void PE_SetShowForBackScene(int parts_no, bool show)
+{
+	struct parts *parts = parts_scene_try_get(&parts_back_scene, parts_no);
+	if (parts)
+		parts_set_show(parts, show);
 }
 
 void PE_SetPos(int parts_no, int x, int y)
@@ -1747,13 +1821,7 @@ void PE_SetAddColor(int parts_no, int r, int g, int b)
 
 void PE_SetMultiplyColor(int parts_no, int r, int g, int b)
 {
-	SDL_Color multiply_color = {
-		min(255, max(0, r)),
-		min(255, max(0, g)),
-		min(255, max(0, b)),
-		255
-	};
-	parts_set_multiply_color(parts_get(parts_no), multiply_color);
+	parts_set_multiply_color(parts_get(parts_no), make_multiply_color(r, g, b));
 }
 
 int PE_GetPartsX(int parts_no)
@@ -2111,12 +2179,12 @@ int PE_GetFreeNumber(void)
 
 bool PE_IsExist(int parts_no)
 {
-	return !!ht_get_int(parts_table, parts_no, NULL);
+	return parts_exists(parts_no);
 }
 
 static void ctrl_stack_init(void)
 {
-	memset(&ctrl_stack, 0, sizeof(ctrl_stack));
+	memset(&parts_main_scene.ctrl_stack, 0, sizeof(parts_main_scene.ctrl_stack));
 	// Add initial default controller
 	PE_AddController(-1);
 }
@@ -2126,15 +2194,16 @@ static void ctrl_stack_init(void)
 // the stack is supported.
 int PE_AddController(int controller_id)
 {
-	int base = controller_id >= 0 && controller_id < ctrl_stack.nr_controllers
-		? controller_id : ctrl_stack.active;
-	if (ctrl_stack.nr_controllers > 0 && base != ctrl_stack.nr_controllers - 1)
+	struct parts_controller_stack *ctrl_stack = &parts_main_scene.ctrl_stack;
+	int base = controller_id >= 0 && controller_id < ctrl_stack->nr_controllers
+		? controller_id : ctrl_stack->active;
+	if (ctrl_stack->nr_controllers > 0 && base != ctrl_stack->nr_controllers - 1)
 		VM_ERROR("cannot add controller after non-top controller %d", base);
-	if (ctrl_stack.nr_controllers >= PARTS_CONTROLLER_STACK_MAX)
+	if (ctrl_stack->nr_controllers >= PARTS_CONTROLLER_STACK_MAX)
 		VM_ERROR("controller stack overflow");
 
-	int no = ctrl_stack.nr_controllers++;
-	ctrl_stack.active = no;
+	int no = ctrl_stack->nr_controllers++;
+	ctrl_stack->active = no;
 	return no;
 }
 
@@ -2143,13 +2212,14 @@ int PE_AddController(int controller_id)
 // controller. Only popping the top controller is supported.
 void PE_RemoveController(struct page **erase_number_list, int controller_id)
 {
-	int ctrl_no = controller_id >= 0 && controller_id < ctrl_stack.nr_controllers
-		? controller_id : ctrl_stack.active;
-	if (ctrl_stack.nr_controllers == 0 || ctrl_no != ctrl_stack.nr_controllers - 1)
+	struct parts_controller_stack *ctrl_stack = &parts_main_scene.ctrl_stack;
+	int ctrl_no = controller_id >= 0 && controller_id < ctrl_stack->nr_controllers
+		? controller_id : ctrl_stack->active;
+	if (ctrl_stack->nr_controllers == 0 || ctrl_no != ctrl_stack->nr_controllers - 1)
 		VM_ERROR("cannot remove non-top controller %d", ctrl_no);
 
 	// Collect and release parts belonging to this controller
-	struct parts *p = TAILQ_FIRST(&parts_list);
+	struct parts *p = TAILQ_FIRST(&parts_main_scene.parts);
 	while (p) {
 		struct parts *next = TAILQ_NEXT(p, parts_list_entry);
 		if (p->controller_no == ctrl_no) {
@@ -2160,26 +2230,26 @@ void PE_RemoveController(struct page **erase_number_list, int controller_id)
 		p = next;
 	}
 
-	ctrl_stack.nr_controllers--;
-	if (ctrl_stack.nr_controllers == 0) {
+	ctrl_stack->nr_controllers--;
+	if (ctrl_stack->nr_controllers == 0) {
 		PE_AddController(-1);
 	} else {
-		ctrl_stack.active = ctrl_stack.nr_controllers - 1;
+		ctrl_stack->active = ctrl_stack->nr_controllers - 1;
 	}
 }
 
 void PE_set_active_controller(int controller_no)
 {
 	if (controller_no == PARTS_CONTROLLER_SYSTEM_OVERLAY ||
-			(controller_no >= 0 && controller_no < ctrl_stack.nr_controllers))
-		ctrl_stack.active = controller_no;
+			(controller_no >= 0 && controller_no < parts_main_scene.ctrl_stack.nr_controllers))
+		parts_main_scene.ctrl_stack.active = controller_no;
 	else
 		VM_ERROR("Invalid controller number: %d", controller_no);
 }
 
 int PE_get_active_controller(void)
 {
-	return ctrl_stack.active;
+	return parts_main_scene.ctrl_stack.active;
 }
 
 int PE_get_system_controller(void)
@@ -2189,7 +2259,7 @@ int PE_get_system_controller(void)
 
 int PE_get_nr_controllers(void)
 {
-	return ctrl_stack.nr_controllers;
+	return parts_main_scene.ctrl_stack.nr_controllers;
 }
 
 void PE_parts_set_want_save(int parts_no, bool want_save)
