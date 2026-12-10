@@ -547,6 +547,11 @@ static void SystemService_GetSystemBufferName(struct string **text) {
 	*text = cstr_to_string("xxx4wxx:xxxx-xxxxxfx5x3");
 }
 
+// Evenicle
+static void SystemService_GetSystemName(struct string **text) {
+	*text = cstr_to_string("8xxpg55");
+}
+
 static void SystemService_PreLink(void);
 
 static void SystemService_ModuleInit(void)
@@ -608,7 +613,8 @@ HLL_LIBRARY(SystemService,
 	    HLL_EXPORT(XXX, SystemService_XXX),
 	    HLL_EXPORT(Test, SystemService_Test),
 	    HLL_EXPORT(DRPKT, SystemService_DRPKT),
-	    HLL_EXPORT(Rance96161988, SystemService_Rance96161988)
+	    HLL_EXPORT(Rance96161988, SystemService_Rance96161988),
+	    HLL_EXPORT(GetSystemName, SystemService_GetSystemName)
 	);
 
 static struct ain_hll_function *get_fun(int libno, const char *name)
