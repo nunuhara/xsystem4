@@ -855,12 +855,12 @@ bool PE_ReleaseActivity(struct string *name, struct page **erase_number_list)
 	return true;
 }
 
-bool PE_activity_is_exist_file(struct string *filename)
+bool PE_IsExistActivityFile(struct string *filename)
 {
 	return asset_exists_by_name(ASSET_PACT, filename->text, NULL);
 }
 
-bool PE_activity_read_file(struct string *name, struct string *filename)
+bool PE_ReadActivityFile(struct string *name, struct string *filename)
 {
 	if (activity_get(name->text))
 		return false;
@@ -877,12 +877,12 @@ bool PE_activity_read_file(struct string *name, struct string *filename)
 	return true;
 }
 
-bool PE_activity_is_loaded(struct string *name)
+bool PE_IsExistActivity(struct string *name)
 {
 	return !!activity_get(name->text);
 }
 
-int PE_activity_numof_parts(struct string *name)
+int PE_NumofActivityParts(struct string *name)
 {
 	struct activity *a = activity_get(name->text);
 	return a ? a->nr_parts : 0;
@@ -895,7 +895,7 @@ static void set_string(struct string **dst, const char *text)
 	*dst = *text ? cstr_to_string(text) : string_ref(&EMPTY_STRING);
 }
 
-bool PE_activity_get_parts(struct string *name, int index, struct string **parts_name,
+bool PE_GetActivityParts(int index, struct string *name, struct string **parts_name,
 		int *number)
 {
 	struct activity *a = activity_get(name->text);
@@ -906,7 +906,7 @@ bool PE_activity_get_parts(struct string *name, int index, struct string **parts
 	return !!part;
 }
 
-bool PE_activity_is_exist_parts_by_name(struct string *name, struct string *parts_name)
+bool PE_IsExistActivityPartsByName(struct string *name, struct string *parts_name)
 {
 	struct activity *a = activity_get(name->text);
 	return a && activity_find_part_by_name(a, parts_name->text);
@@ -921,23 +921,23 @@ static struct activity_part *activity_find_part_by_number(struct activity *a, in
 	return NULL;
 }
 
-bool PE_activity_is_exist_parts_by_number(struct string *name, int number)
+bool PE_IsExistActivityPartsByNumber(struct string *name, int number)
 {
 	struct activity *a = activity_get(name->text);
 	return a && activity_find_part_by_number(a, number);
 }
 
-int PE_activity_get_parts_number(struct string *name, struct string *parts_name)
+int PE_GetActivityPartsNumber(struct string *name, struct string *parts_name)
 {
 	struct activity *a = activity_get(name->text);
 	return a ? activity_part_number(a, parts_name->text) : 0;
 }
 
-void PE_activity_get_parts_name(struct string *name, int number, struct string **parts_name)
+void PE_GetActivityPartsName(struct string **out, struct string *name, int number)
 {
 	struct activity *a = activity_get(name->text);
 	struct activity_part *part = a ? activity_find_part_by_number(a, number) : NULL;
-	set_string(parts_name, part ? part->name : "");
+	set_string(out, part ? part->name : "");
 }
 
 static struct activity_intent *activity_get_intent(struct string *name,
@@ -953,27 +953,27 @@ static struct activity_intent *activity_get_intent(struct string *name,
 	return NULL;
 }
 
-bool PE_activity_is_exist_intent_data(struct string *name, struct string *parts_name)
+bool PE_IsExistActivityIntentData(struct string *name, struct string *parts_name)
 {
 	return !!activity_get_intent(name, parts_name);
 }
 
-int PE_activity_numof_intent_data_destination(struct string *name, struct string *parts_name)
+int PE_NumofActivityIntentDataDestination(struct string *name, struct string *parts_name)
 {
 	struct activity_intent *intent = activity_get_intent(name, parts_name);
 	return intent ? intent->destinations.count : 0;
 }
 
-void PE_activity_get_intent_data_destination(struct string *name, struct string *parts_name,
-		int index, struct string **destination)
+void PE_GetActivityIntentDataDestination(struct string **out, int index,
+		struct string *name, struct string *parts_name)
 {
 	struct activity_intent *intent = activity_get_intent(name, parts_name);
 	const char *text = intent && index >= 0 && index < intent->destinations.count
 		? intent->destinations.values[index] : "";
-	set_string(destination, text);
+	set_string(out, text);
 }
 
-int PE_activity_get_intent_data_type(struct string *name, struct string *parts_name)
+int PE_GetActivityIntentDataType(struct string *name, struct string *parts_name)
 {
 	struct activity_intent *intent = activity_get_intent(name, parts_name);
 	return intent ? intent->type : 0;
@@ -1004,13 +1004,13 @@ void PE_activity_get_func(struct string *name, struct string *parts_name, int st
 	set_string(function, "");
 }
 
-int PE_activity_numof_end_key(struct string *name)
+int PE_NumofActivityEndKey(struct string *name)
 {
 	struct activity *a = activity_get(name->text);
 	return a ? a->nr_end_keys : 0;
 }
 
-int PE_activity_get_end_key(struct string *name, int index)
+int PE_GetActivityEndKey(struct string *name, int index)
 {
 	struct activity *a = activity_get(name->text);
 	if (!a || index < 0 || index >= a->nr_end_keys)

@@ -124,7 +124,7 @@ int PE_GetLayoutBoxAlign(int parts_no)
 	return lb ? lb->align : 0;
 }
 
-void PE_set_layoutbox_padding(int parts_no, int top, int bottom, int left, int right)
+void PE_SetLayoutBoxPadding(int parts_no, int top, int bottom, int left, int right)
 {
 	struct parts *parts = parts_get(parts_no);
 	struct parts_layoutbox *lb = parts_get_layoutbox(parts);
@@ -135,25 +135,25 @@ void PE_set_layoutbox_padding(int parts_no, int top, int bottom, int left, int r
 	parts_component_dirty(parts);
 }
 
-int PE_get_layoutbox_padding_top(int parts_no)
+int PE_GetLayoutBoxPaddingTop(int parts_no)
 {
 	struct parts_layoutbox *lb = find_layoutbox(parts_no);
 	return lb ? lb->padding_top : 0;
 }
 
-int PE_get_layoutbox_padding_bottom(int parts_no)
+int PE_GetLayoutBoxPaddingBottom(int parts_no)
 {
 	struct parts_layoutbox *lb = find_layoutbox(parts_no);
 	return lb ? lb->padding_bottom : 0;
 }
 
-int PE_get_layoutbox_padding_left(int parts_no)
+int PE_GetLayoutBoxPaddingLeft(int parts_no)
 {
 	struct parts_layoutbox *lb = find_layoutbox(parts_no);
 	return lb ? lb->padding_left : 0;
 }
 
-int PE_get_layoutbox_padding_right(int parts_no)
+int PE_GetLayoutBoxPaddingRight(int parts_no)
 {
 	struct parts_layoutbox *lb = find_layoutbox(parts_no);
 	return lb ? lb->padding_right : 0;

@@ -96,6 +96,7 @@ void PE_SetPartsOriginPosMode(int parts_no, int origin_pos_mode);
 int PE_GetPartsOriginPosMode(int parts_no);
 void PE_SetParentPartsNumber(int parts_no, int parent_parts_no);
 int PE_GetParentPartsNumber(int parts_no);
+void PE_AddChild(int parts_no, int child_parts_no);
 bool PE_SetPartsGroupNumber(int parts_no, int group_no);
 void PE_SetPartsMessageWindowShowLink(int parts_no, bool message_window_show_link);
 bool PE_GetPartsMessageWindowShowLink(int parts_no);
@@ -135,23 +136,25 @@ void PE_RemoveController(struct page **erase_number_list, int controller_id);
 bool PE_CreateParts3DLayerPluginID(int parts_no, int state);
 int PE_GetParts3DLayerPluginID(int parts_no, int state);
 bool PE_ReleaseParts3DLayerPluginID(int parts_no, int state);
+void PE_SetActiveController(int controller_no);
+int PE_GetActiveController(void);
+int PE_GetSystemOverlayController(void);
+int PE_GetControllerIndex(int id);
+int PE_GetControllerID(int index);
+int PE_GetControllerLength(void);
+void PE_SetWantSaveBackScene(int parts_no, bool enable);
+float PE_GetComponentAbsolutePosX(int parts_no);
+float PE_GetComponentAbsolutePosY(int parts_no);
+int PE_GetComponentAbsolutePosZ(int parts_no);
+int PE_GetComponentAbsoluteMaxPosZ(int parts_no);
+void PE_SetLockInputState(int parts_no, bool lock);
 // GUIEngine
 int PE_GetFreeNumber(void);
 bool PE_IsExist(int parts_no);
 // PartsFunc interface
-void PE_set_active_controller(int controller_no);
-int PE_get_active_controller(void);
-int PE_get_system_controller(void);
-int PE_get_nr_controllers(void);
-void PE_parts_set_want_save(int parts_no, bool want_save);
 bool PE_save_thumbnail(struct string *filename, int reduction_factor);
 bool PE_init_parts_movie(int parts_no, int width, int height, int bg_r, int bg_g, int bg_b, int state);
 int PE_get_movie_sprite(int parts_no, int state);
-float PE_parts_get_absolute_x(int parts_no);
-float PE_parts_get_absolute_y(int parts_no);
-int PE_parts_get_absolute_z(int parts_no);
-int PE_parts_get_absolute_max_z(int parts_no);
-void PE_parts_set_lock_input_state(int parts_no, bool lock);
 
 // construction.c
 
@@ -329,7 +332,7 @@ struct string *PE_GetText(int parts_no, int state);
 bool PE_AddPartsText(int parts_no, struct string *text, int state);
 bool PE_SetPartsTextSurfaceArea(int parts_no, int x, int y, int w, int h, int state);
 bool PE_SetFont(int parts_no, int type, int size, int r, int g, int b, float bold_weight, int edge_r, int edge_g, int edge_b, float edge_weight, int state);
-void PE_GetFont(int parts_no, int *type, int *size, int *r, int *g, int *b, float *bold_weight, int *edge_r, int *edge_g, int *edge_b, float *edge_weight, int state);
+void PE_GetPartsTextFontProperty(int parts_no, int *type, int *size, int *r, int *g, int *b, float *bold_weight, int *edge_r, int *edge_g, int *edge_b, float *edge_weight, int state);
 bool PE_SetPartsFontType(int parts_no, int type, int state);
 bool PE_SetPartsFontSize(int parts_no, int size, int state);
 bool PE_SetPartsFontColor(int parts_no, int r, int g, int b, int state);
@@ -373,7 +376,7 @@ bool PE_StopPartsFlat(int parts_no, int state);
 bool PE_StartPartsFlat(int parts_no, int state);
 bool PE_GoFramePartsFlat(int parts_no, int frame_no, int state);
 int PE_GetPartsFlatEndFrame(int parts_no, int state);
-void PE_SetFlatUpdateSpeedRate(int parts_no, float rate, int state);
+void PE_SetFlatFPSRate(int parts_no, float rate, int state);
 
 // button.c
 void PE_SetButtonSize(int parts_no, int width, int height);
@@ -416,32 +419,32 @@ int PE_GetComponentMarginTop(int parts_no);
 int PE_GetComponentMarginBottom(int parts_no);
 int PE_GetComponentMarginLeft(int parts_no);
 int PE_GetComponentMarginRight(int parts_no);
-void PE_set_layoutbox_padding(int parts_no, int top, int bottom, int left, int right);
-int PE_get_layoutbox_padding_top(int parts_no);
-int PE_get_layoutbox_padding_bottom(int parts_no);
-int PE_get_layoutbox_padding_left(int parts_no);
-int PE_get_layoutbox_padding_right(int parts_no);
+void PE_SetLayoutBoxPadding(int parts_no, int top, int bottom, int left, int right);
+int PE_GetLayoutBoxPaddingTop(int parts_no);
+int PE_GetLayoutBoxPaddingBottom(int parts_no);
+int PE_GetLayoutBoxPaddingLeft(int parts_no);
+int PE_GetLayoutBoxPaddingRight(int parts_no);
 
 // activity.c
 bool PE_ReleaseActivity(struct string *name, struct page **erase_number_list);
-bool PE_activity_read_file(struct string *name, struct string *filename);
-bool PE_activity_is_loaded(struct string *name);
-int PE_activity_numof_parts(struct string *name);
-bool PE_activity_get_parts(struct string *name, int index, struct string **parts_name,
+bool PE_IsExistActivityFile(struct string *filename);
+bool PE_ReadActivityFile(struct string *name, struct string *filename);
+bool PE_IsExistActivity(struct string *name);
+int PE_NumofActivityParts(struct string *name);
+bool PE_GetActivityParts(int index, struct string *name, struct string **parts_name,
 		int *number);
-bool PE_activity_is_exist_parts_by_name(struct string *name, struct string *parts_name);
-bool PE_activity_is_exist_parts_by_number(struct string *name, int number);
-int PE_activity_get_parts_number(struct string *name, struct string *parts_name);
-void PE_activity_get_parts_name(struct string *name, int number, struct string **parts_name);
-bool PE_activity_is_exist_file(struct string *filename);
-bool PE_activity_is_exist_intent_data(struct string *name, struct string *parts_name);
-int PE_activity_numof_intent_data_destination(struct string *name, struct string *parts_name);
-void PE_activity_get_intent_data_destination(struct string *name, struct string *parts_name,
-		int index, struct string **destination);
-int PE_activity_get_intent_data_type(struct string *name, struct string *parts_name);
+bool PE_IsExistActivityPartsByName(struct string *name, struct string *parts_name);
+bool PE_IsExistActivityPartsByNumber(struct string *name, int number);
+int PE_GetActivityPartsNumber(struct string *name, struct string *parts_name);
+void PE_GetActivityPartsName(struct string **out, struct string *name, int number);
+bool PE_IsExistActivityIntentData(struct string *name, struct string *parts_name);
+int PE_NumofActivityIntentDataDestination(struct string *name, struct string *parts_name);
+void PE_GetActivityIntentDataDestination(struct string **out, int index,
+		struct string *name, struct string *parts_name);
+int PE_GetActivityIntentDataType(struct string *name, struct string *parts_name);
 void PE_activity_get_func(struct string *name, struct string *parts_name, int state,
 		struct string *map_id, struct string **function);
-int PE_activity_numof_end_key(struct string *name);
-int PE_activity_get_end_key(struct string *name, int index);
+int PE_NumofActivityEndKey(struct string *name);
+int PE_GetActivityEndKey(struct string *name, int index);
 
 #endif /* SYSTEM4_PARTS_H */

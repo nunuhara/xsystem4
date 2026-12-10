@@ -2071,6 +2071,11 @@ int PE_GetParentPartsNumber(int parts_no)
 	return -1;
 }
 
+void PE_AddChild(int parts_no, int child_parts_no)
+{
+	PE_SetParentPartsNumber(child_parts_no, parts_no);
+}
+
 bool PE_SetPartsGroupNumber(possibly_unused int PartsNumber, possibly_unused int GroupNumber)
 {
 	UNIMPLEMENTED("(%d, %d)", PartsNumber, GroupNumber);
@@ -2378,7 +2383,7 @@ void PE_RemoveController(struct page **erase_number_list, int controller_id)
 	}
 }
 
-void PE_set_active_controller(int controller_no)
+void PE_SetActiveController(int controller_no)
 {
 	if (controller_no == PARTS_CONTROLLER_SYSTEM_OVERLAY ||
 			(controller_no >= 0 && controller_no < parts_main_scene.ctrl_stack.nr_controllers))
@@ -2387,45 +2392,57 @@ void PE_set_active_controller(int controller_no)
 		VM_ERROR("Invalid controller number: %d", controller_no);
 }
 
-int PE_get_active_controller(void)
+int PE_GetActiveController(void)
 {
 	return parts_main_scene.ctrl_stack.active;
 }
 
-int PE_get_system_controller(void)
+int PE_GetSystemOverlayController(void)
 {
 	return PARTS_CONTROLLER_SYSTEM_OVERLAY;
 }
 
-int PE_get_nr_controllers(void)
+// Layers are identified by their index in the controller stack, so the
+// layer id and index conversions are identity functions.
+int PE_GetControllerIndex(int id)
+{
+	return id;
+}
+
+int PE_GetControllerID(int index)
+{
+	return index;
+}
+
+int PE_GetControllerLength(void)
 {
 	return parts_main_scene.ctrl_stack.nr_controllers;
 }
 
-void PE_parts_set_want_save(int parts_no, bool want_save)
+void PE_SetWantSaveBackScene(int parts_no, bool enable)
 {
-	parts_get(parts_no)->want_save = want_save;
+	parts_get(parts_no)->want_save = enable;
 }
 
-float PE_parts_get_absolute_x(int parts_no)
+float PE_GetComponentAbsolutePosX(int parts_no)
 {
 	struct parts *parts = parts_try_get(parts_no);
 	return parts ? (float)parts->global.pos.x : 0.0f;
 }
 
-float PE_parts_get_absolute_y(int parts_no)
+float PE_GetComponentAbsolutePosY(int parts_no)
 {
 	struct parts *parts = parts_try_get(parts_no);
 	return parts ? (float)parts->global.pos.y : 0.0f;
 }
 
-int PE_parts_get_absolute_z(int parts_no)
+int PE_GetComponentAbsolutePosZ(int parts_no)
 {
 	struct parts *parts = parts_try_get(parts_no);
 	return parts ? parts->global.z : 0;
 }
 
-int PE_parts_get_absolute_max_z(int parts_no)
+int PE_GetComponentAbsoluteMaxPosZ(int parts_no)
 {
 	struct parts *parts = parts_try_get(parts_no);
 	if (!parts)
@@ -2433,12 +2450,12 @@ int PE_parts_get_absolute_max_z(int parts_no)
 	int z = parts->global.z;
 	struct parts *child;
 	PARTS_FOREACH_CHILD(child, parts) {
-		z = max(z, PE_parts_get_absolute_max_z(child->no));
+		z = max(z, PE_GetComponentAbsoluteMaxPosZ(child->no));
 	}
 	return z;
 }
 
-void PE_parts_set_lock_input_state(int parts_no, bool lock)
+void PE_SetLockInputState(int parts_no, bool lock)
 {
 	parts_get(parts_no)->lock_input_state = lock;
 }
