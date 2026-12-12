@@ -335,6 +335,7 @@ int PE_GetPartsFlashEndFrame(int parts_no, int state);
 // flat.c
 bool PE_ExistsFlatFile(struct string *filename);
 bool PE_SetPartsFlat(int parts_no, struct string *filename, int state);
+void PE_ChangeFlatCG(int parts_no, struct string *old_name, struct string *new_name, int state);
 bool PE_IsPartsFlatEnd(int parts_no, int state);
 int PE_GetPartsFlatCurrentFrameNumber(int parts_no, int state);
 bool PE_BackPartsFlatBeginFrame(int parts_no, int state);

@@ -17,6 +17,7 @@
 #include "system4.h"
 #include "system4/string.h"
 #include "system4/archive.h"
+#include "system4/flat.h"
 
 #include "vm/page.h"
 #include "asset_manager.h"
@@ -25,7 +26,7 @@
 #include "parts_internal.h"
 #include "../hll/iarray.h"
 
-#define CURRENT_SAVE_VERSION 10
+#define CURRENT_SAVE_VERSION 11
 
 static bool want_save_is_back_scene;
 
@@ -379,15 +380,40 @@ static void load_parts_flash(struct iarray_reader *r, struct parts *parts,
 static void save_parts_flat(struct iarray_writer *w, struct parts_flat *flat)
 {
 	iarray_write_string_or_null(w, flat->name);
+	unsigned count_pos = iarray_writer_pos(w);
+	iarray_write(w, 0);
+	unsigned count = 0;
+	if (flat->cg_replacement_names) {
+		for (size_t i = 0; i < flat->nr_libraries; i++) {
+			if (!flat->cg_replacement_names[i])
+				continue;
+			iarray_write_string(w, flat->flat->libraries[i].name);
+			iarray_write_string(w, flat->cg_replacement_names[i]);
+			count++;
+		}
+	}
+	iarray_write_at(w, count_pos, count);
 }
 
 static void load_parts_flat(struct iarray_reader *r, struct parts *parts,
-		struct parts_flat *flat)
+		struct parts_flat *flat, int version)
 {
 	struct string *name = iarray_read_string_or_null(r);
 	parts_flat_load(parts, flat, name);
-	free_string(name);
-	flat->needs_advance = true;
+	if (name)
+		free_string(name);
+	if (version >= 11) {
+		int count = iarray_read(r);
+		for (int i = 0; i < count; i++) {
+			struct string *old_name = iarray_read_string(r);
+			struct string *new_name = iarray_read_string(r);
+			parts_flat_change_cg(flat, old_name, new_name);
+			free_string(old_name);
+			free_string(new_name);
+		}
+	}
+	// The first advance after a load stays at frame 0.
+	flat->pending_seek_delta = 1 + flat->end_frame;
 }
 
 static void save_parts_3dlayer(struct iarray_writer *w, struct parts_3dlayer *l)
@@ -522,7 +548,7 @@ static void load_parts_sprite(struct iarray_reader *r, struct parts *parts,
 		load_parts_flash(r, parts, &sprite->flash);
 		break;
 	case PARTS_SPRITE_FLAT:
-		load_parts_flat(r, parts, &sprite->flat);
+		load_parts_flat(r, parts, &sprite->flat, version);
 		break;
 	}
 }

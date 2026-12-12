@@ -336,6 +336,8 @@ struct parts_flat {
 	struct flat_layer_state *root_state;
 	size_t nr_libraries;
 	Texture *textures;  // indexed by library index (only CG libs have valid textures)
+	// Replacement resource names, indexed by the original CG library index.
+	struct string **cg_replacement_names;
 	// Indexed by library index. Only entries for STOP_MOTION libraries have lib_indices populated.
 	struct flat_stop_motion_frames *stop_motion_frames;
 };
@@ -755,6 +757,7 @@ bool parts_flash_seek(struct parts_flash *f, int frame);
 // flat.c
 void parts_flat_free(struct parts_flat *f);
 bool parts_flat_load(struct parts *parts, struct parts_flat *f, struct string *filename);
+bool parts_flat_change_cg(struct parts_flat *f, struct string *old_name, struct string *new_name);
 bool parts_flat_update(struct parts_flat *f, int passed_time);
 int parts_flat_find_library(struct flat *fl, const char *name);
 int parts_flat_stop_motion_get_cg_lib(struct parts_flat *f, int sm_lib_idx, int local);
@@ -804,6 +807,10 @@ void parts_flat_build_layer_matrix(const struct flat_key_data_graphic *key,
 		mat4 out);
 void parts_flat_build_emitter_base_matrix(const struct flat_emitter *em,
 		const struct flat_key_stack *stack, mat4 out);
+void parts_flat_emitter_merge_key(const struct flat_emitter *em,
+		const struct flat_key_data_graphic *birth,
+		const struct flat_key_data_graphic *cur,
+		struct flat_key_data_graphic *out);
 void parts_flat_emitter_resolve_layer(
 		const struct flat_emitter *em,
 		const struct flat_key_data_graphic *key,
