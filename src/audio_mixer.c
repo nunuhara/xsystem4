@@ -161,7 +161,7 @@ static int cb_read_frames(struct channel *ch, float *out, sf_count_t frame_count
 		*num_read = sf_readf_float(ch->file, out, ch->loop_end - ch->frame);
 		// adjust parameters for later
 		ch->frame += *num_read;
-		out += *num_read;
+		out += *num_read * ch->info.channels;
 		frame_count -= *num_read;
 		// seek to loop_start
 		if (!cb_loop(ch))
@@ -176,8 +176,8 @@ static int cb_read_frames(struct channel *ch, float *out, sf_count_t frame_count
 	sf_count_t n = sf_readf_float(ch->file, out, frame_count);
 	*num_read += n;
 	ch->frame += n;
-	out += *num_read;
-	frame_count -= *num_read;
+	out += n * ch->info.channels;
+	frame_count -= n;
 
 	// XXX: This *shouldn't* be necessary, but sometimes libsndfile seems to stop reading
 	//      just before the end of file (i.e. ch->frame + frame_count is < ch->info.frames,
