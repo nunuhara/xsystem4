@@ -543,6 +543,7 @@ struct s3de_object {
 
 	int child_frame;
 	float texture_anime_frame;
+	uint32_t random_seed;
 
 	struct s3de_range alpha_fade_in_frame, alpha_fade_out_frame;
 

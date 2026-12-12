@@ -195,6 +195,60 @@ static bool init_material(struct material *material, struct pol_material *m, str
 	return true;
 }
 
+// Gets the base and blend materials for the triangles of mesh m whose material
+// group index is index. *blend is NULL if there is no texture blending.
+static bool resolve_mesh_material(struct pol *pol, struct pol_mesh *m, uint32_t index,
+		struct pol_material_group **base, struct pol_material_group **blend)
+{
+	struct pol_material_group *top = &pol->materials[m->material];
+	struct pol_material_group *mg = top;
+	if (top->nr_children)
+		mg = &top->children[index < top->nr_children ? index : 0];
+	*blend = NULL;
+
+	if (!m->blend_uvs || !m->blend_weights) {
+		*base = mg->nr_children ? &mg->children[0] : mg;
+		return true;
+	}
+
+	// For a mesh with texture blending, a leaf sub-material does not supply
+	// the material pair. The children of the top-level material do.
+	if (!mg->nr_children)
+		mg = top;
+	if (!mg->nr_children)
+		return false;
+	*base = &mg->children[0];
+	if (mg->nr_children >= 2)
+		*blend = &mg->children[1];
+	return true;
+}
+
+struct material_key {
+	struct pol_material_group *base;
+	struct pol_material_group *blend;
+};
+
+static int get_material(struct model *model, struct material_key **keys,
+		struct pol_material_group *base, struct pol_material_group *blend,
+		struct amt *amt, struct archive *aar, const char *path)
+{
+	for (int i = 0; i < model->nr_materials; i++) {
+		if ((*keys)[i].base == base && (*keys)[i].blend == blend)
+			return i;
+	}
+	int n = model->nr_materials++;
+	*keys = xrealloc_array(*keys, n, n + 1, sizeof(struct material_key));
+	(*keys)[n] = (struct material_key){ base, blend };
+	model->materials = xrealloc_array(model->materials, n, n + 1, sizeof(struct material));
+	struct material *material = &model->materials[n];
+	init_material(material, &base->m, amt, aar, path);
+	if (blend && blend->m.textures[COLOR_MAP]) {
+		material->blend_texture = load_texture(aar, path, blend->m.textures[COLOR_MAP], NULL);
+		glm_vec2_copy(blend->m.uv_tiling, material->blend_uv_tiling);
+	}
+	return n;
+}
+
 static void destroy_material(struct material *material)
 {
 	if (material->color_maps) {
@@ -552,42 +606,8 @@ struct model *model_load(struct archive *aar, const char *path)
 			ERROR("%s: Broken bone data", model->path);
 	}
 
-	// Materials
-	int *material_offsets = xmalloc(pol->nr_materials * sizeof(int));
-	for (uint32_t i = 0; i < pol->nr_materials; i++) {
-		material_offsets[i] = model->nr_materials;
-		if (pol->materials[i].nr_children)
-			model->nr_materials += pol->materials[i].nr_children;
-		else
-			model->nr_materials++;
-	}
-	model->materials = xcalloc(model->nr_materials, sizeof(struct material));
-	for (uint32_t i = 0; i < pol->nr_materials; i++) {
-		if (pol->materials[i].nr_children == 0) {
-			init_material(&model->materials[material_offsets[i]],
-				      &pol->materials[i].m, amt, aar, path);
-			continue;
-		}
-		for (uint32_t j = 0; j < pol->materials[i].nr_children; j++) {
-			struct pol_material_group *child = &pol->materials[i].children[j];
-			if (child->nr_children >= 2) {
-				// Group node: texture blending (base + blend)
-				init_material(&model->materials[material_offsets[i] + j],
-					      &child->children[0].m, amt, aar, path);
-				if (child->children[1].m.textures[COLOR_MAP]) {
-					model->materials[material_offsets[i] + j].blend_texture =
-						load_texture(aar, path, child->children[1].m.textures[COLOR_MAP], NULL);
-					glm_vec2_copy(child->children[1].m.uv_tiling,
-						model->materials[material_offsets[i] + j].blend_uv_tiling);
-				}
-			} else {
-				init_material(&model->materials[material_offsets[i] + j],
-					      &child->m, amt, aar, path);
-			}
-		}
-	}
-
-	// Meshes
+	// Meshes and materials
+	struct material_key *material_keys = NULL;
 	struct pol_mesh **hd_meshes = xmalloc(pol->nr_meshes * sizeof(*hd_meshes));
 	int nr_hd_meshes = 0;
 	for (uint32_t i = 0; i < pol->nr_meshes; i++) {
@@ -602,16 +622,18 @@ struct model *model_load(struct archive *aar, const char *path)
 		}
 		if (pol->meshes[i]->flags & MESH_HEIGHT_DETECTION)
 			hd_meshes[nr_hd_meshes++] = pol->meshes[i];
-		struct pol_material_group *mg = &pol->materials[pol->meshes[i]->material];
-		int m_off = material_offsets[pol->meshes[i]->material];
-		if (mg->nr_children == 0) {
-			add_mesh(model, pol->meshes[i], 0, m_off);
-			continue;
-		}
-		for (uint32_t j = 0; j < mg->nr_children; j++) {
-			add_mesh(model, pol->meshes[i], j, m_off + j);
+		uint32_t nr_groups = pol->materials[pol->meshes[i]->material].nr_children;
+		for (uint32_t j = 0; j < max(nr_groups, 1); j++) {
+			struct pol_material_group *base, *blend;
+			if (!resolve_mesh_material(pol, pol->meshes[i], j, &base, &blend)) {
+				WARNING("%s: no blend materials for mesh %s", model->path, pol->meshes[i]->name);
+				continue;
+			}
+			int material = get_material(model, &material_keys, base, blend, amt, aar, path);
+			add_mesh(model, pol->meshes[i], j, material);
 		}
 	}
+	free(material_keys);
 
 	if (!model->collider && nr_hd_meshes > 0)
 		model->collider = collider_create_raycast(hd_meshes, nr_hd_meshes);
@@ -619,7 +641,6 @@ struct model *model_load(struct archive *aar, const char *path)
 
 	pol_compute_aabb(pol, model->aabb);
 
-	free(material_offsets);
 	if (amt)
 		amt_free(amt);
 	pol_free(pol);

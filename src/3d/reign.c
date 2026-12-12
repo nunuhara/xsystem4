@@ -41,6 +41,7 @@ static struct RE_instance *create_instance(struct RE_plugin *plugin)
 {
 	struct RE_instance *instance = xcalloc_aligned(1, struct RE_instance);
 	instance->plugin = plugin;
+	instance->draw = true;
 	instance->draw_edge = plugin->version == RE_TAPIR_PLUGIN;
 	for (int i = 0; i < RE_NR_INSTANCE_TARGETS; i++)
 		instance->target[i] = -1;
@@ -74,9 +75,11 @@ static void unload_instance(struct RE_instance *instance)
 		free_string(instance->name);
 		instance->name = NULL;
 	}
-	// A billboard's motion holds frame animation state that the game can set
-	// before loading the instance data, so it must survive unloads.
-	if (instance->motion && instance->type != RE_ITYPE_BILLBOARD) {
+	// The motion of a billboard or a particle effect holds playback state that
+	// the game can set before loading the instance data, so it must survive
+	// unloads.
+	if (instance->motion && instance->type != RE_ITYPE_BILLBOARD
+	    && instance->type != RE_ITYPE_PARTICLE_EFFECT) {
 		motion_free(instance->motion);
 		instance->motion = NULL;
 	}
@@ -335,9 +338,11 @@ bool RE_plugin_suspend(struct RE_plugin *plugin)
 	if (!plugin)
 		return false;
 	plugin->suspended = true;
-	struct sact_sprite *sp = sact_try_get_sprite(plugin->sprite);
-	if (sp)
-		sprite_set_show(sp, false);
+	if (plugin->version < RE_SEAL_PLUGIN) {
+		struct sact_sprite *sp = sact_try_get_sprite(plugin->sprite);
+		if (sp)
+			sprite_set_show(sp, false);
+	}
 	return true;
 }
 
@@ -346,9 +351,11 @@ bool RE_plugin_resume(struct RE_plugin *plugin)
 	if (!plugin)
 		return false;
 	plugin->suspended = false;
-	struct sact_sprite *sp = sact_try_get_sprite(plugin->sprite);
-	if (sp)
-		sprite_set_show(sp, true);
+	if (plugin->version < RE_SEAL_PLUGIN) {
+		struct sact_sprite *sp = sact_try_get_sprite(plugin->sprite);
+		if (sp)
+			sprite_set_show(sp, true);
+	}
 	return true;
 }
 
@@ -475,6 +482,7 @@ bool RE_instance_set_type(struct RE_instance *instance, int type)
 	case RE_ITYPE_SKINNED:
 		break;
 	case RE_ITYPE_BILLBOARD:
+	case RE_ITYPE_PARTICLE_EFFECT:
 		assert(!instance->motion);
 		instance->motion = xcalloc(1, sizeof(struct motion));
 		instance->motion->instance = instance;
@@ -486,8 +494,6 @@ bool RE_instance_set_type(struct RE_instance *instance, int type)
 		}
 		break;
 	case RE_ITYPE_SPECULAR_LIGHT:
-		break;
-	case RE_ITYPE_PARTICLE_EFFECT:
 		break;
 	case RE_ITYPE_PATH_LINE:
 		break;
@@ -590,11 +596,7 @@ bool RE_instance_load(struct RE_instance *instance, const char *name)
 				ht_put(instance->plugin->effect_cache, name, s3de);
 			}
 			instance->s3de_effect = s3de_effect_create(s3de, instance->plugin->aar);
-			if (!instance->motion) {
-				instance->motion = xcalloc(1, sizeof(struct motion));
-				instance->motion->instance = instance;
-				s3de_calc_frame_range(instance->s3de_effect->s3de, instance->motion);
-			}
+			s3de_calc_frame_range(instance->s3de_effect->s3de, instance->motion);
 		} else {
 			struct pae *pae = ht_get(instance->plugin->effect_cache, name, NULL);
 			if (!pae) {
@@ -604,11 +606,7 @@ bool RE_instance_load(struct RE_instance *instance, const char *name)
 				ht_put(instance->plugin->effect_cache, name, pae);
 			}
 			instance->effect = particle_effect_create(pae);
-			if (!instance->motion) {
-				instance->motion = xcalloc(1, sizeof(struct motion));
-				instance->motion->instance = instance;
-				pae_calc_frame_range(instance->effect->pae, instance->motion);
-			}
+			pae_calc_frame_range(instance->effect->pae, instance->motion);
 		}
 		return true;
 	case RE_ITYPE_BILLBOARD:

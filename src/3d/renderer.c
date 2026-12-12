@@ -463,11 +463,18 @@ static void render_model(struct RE_instance *inst, struct RE_renderer *r, enum d
 		glUniform1i(r->shadow_texture, SHADOW_TEXTURE_UNIT);
 	}
 
+	// SealEngine does not write depth in the transparent pass. For skinned
+	// models, it writes depth in a separate pre-pass, which is not implemented
+	// here, so skinned models continue to write depth.
+	bool zwrite = !(phase == DRAW_TRANSPARENT && re_plugin_version >= RE_SEAL_PLUGIN
+			&& inst->type == RE_ITYPE_STATIC);
+
 	for (int i = 0; i < model->nr_meshes; i++) {
 		struct mesh *mesh = &model->meshes[i];
 		if (mesh->hidden)
 			continue;
 		struct material *material = &model->materials[mesh->material];
+		bool mesh_zwrite = zwrite && !(mesh->flags & MESH_NO_ZWRITE);
 
 		const struct mpr_track_set *mt = mpr ? mpr->mesh_tracks[i] : NULL;
 		struct mpr_modulation mesh_mod;
@@ -583,7 +590,7 @@ static void render_model(struct RE_instance *inst, struct RE_renderer *r, enum d
 
 		if (mesh->flags & MESH_BOTH)
 			glDisable(GL_CULL_FACE);
-		if (mesh->flags & MESH_NO_ZWRITE)
+		if (!mesh_zwrite)
 			glDepthMask(GL_FALSE);
 
 		if (mesh->nr_indices)
@@ -591,7 +598,7 @@ static void render_model(struct RE_instance *inst, struct RE_renderer *r, enum d
 		else
 			glDrawArrays(GL_TRIANGLES, 0, mesh->nr_vertices);
 
-		if (mesh->flags & MESH_NO_ZWRITE)
+		if (!mesh_zwrite)
 			glDepthMask(GL_TRUE);
 		if (mesh->flags & MESH_BOTH)
 			glEnable(GL_CULL_FACE);
@@ -1181,12 +1188,10 @@ static void render_outlines(struct RE_plugin *plugin, mat4 view_transform)
 	glCullFace(GL_FRONT);
 	for (int i = 0; i < plugin->nr_instances; i++) {
 		struct RE_instance *inst = plugin->instances[i];
-		if (!inst || !inst->draw)
-			continue;
-		if (!inst->draw_edge)
+		if (!inst || !inst->model || !inst->draw || !inst->draw_edge)
 			continue;
 		struct model *model = inst->model;
-		if (inst->model && model->nr_bones > 0) {
+		if (model->nr_bones > 0) {
 			glUniform1i(or->has_bones, GL_TRUE);
 			glBindBufferBase(GL_UNIFORM_BUFFER, BONE_TRANSFORMS_BINDING, inst->bone_transforms_ubo);
 		} else {
@@ -1435,9 +1440,16 @@ void RE_render(struct sact_sprite *sp)
 	}
 
 	// Render transparent instances, from farthest to nearest.
+	// 3de effects are drawn after all other transparent objects.
 	for (int i = 0; i < plugin->nr_instances; i++) {
 		struct RE_instance *inst = sorted_instances[i];
-		if (!inst)
+		if (!inst || inst->s3de_effect)
+			continue;
+		render_instance(inst, r, view_transform, DRAW_TRANSPARENT);
+	}
+	for (int i = 0; i < plugin->nr_instances; i++) {
+		struct RE_instance *inst = sorted_instances[i];
+		if (!inst || !inst->s3de_effect)
 			continue;
 		render_instance(inst, r, view_transform, DRAW_TRANSPARENT);
 	}

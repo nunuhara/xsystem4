@@ -451,6 +451,7 @@ static struct s3de *parse_3de(char *text)
 			current->emitter_link_type = n;
 		} else if (MATCH("ソフトフォグエッジ = %d", &n)) {
 			current->soft_fog_edge = (n != 0);
+		} else if (MATCH("乱数の種 = %u", &current->random_seed)) {
 		} else if (MATCH("姿勢タイプ = " KEYWORD, buf)) {
 			int v = parse_posture_type(buf);
 			if (v < 0) goto err;
@@ -1453,7 +1454,7 @@ struct s3de_effect *s3de_effect_create(struct s3de *s, struct archive *aar)
 
 		if (obj->particle_count <= 0 || obj->type == S3DE_OBJ_CAMERA)
 			continue;
-		struct s3de_rng rng = {};
+		struct s3de_rng rng = { .state = obj->random_seed };
 		st->particles = xcalloc(obj->particle_count, sizeof(struct s3de_particle));
 		for (int j = 0; j < obj->particle_count; j++)
 			init_particle(&rng, obj, j, &st->particles[j]);
