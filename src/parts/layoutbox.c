@@ -301,7 +301,6 @@ void parts_do_layout(struct parts *parts)
 		if (child->local.pos.x != pos_x || child->local.pos.y != pos_y) {
 			child->local.pos.x = pos_x;
 			child->local.pos.y = pos_y;
-			parts_recalculate_hitbox(child);
 			parts_component_dirty(child);
 		}
 

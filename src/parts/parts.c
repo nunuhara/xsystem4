@@ -15,6 +15,8 @@
  */
 
 #include <assert.h>
+#include <math.h>
+#include <string.h>
 
 #include "system4.h"
 #include "system4/cg.h"
@@ -267,6 +269,7 @@ void parts_sprite_reset(struct parts_sprite *sprite, enum parts_sprite_type type
 		break;
 	case PARTS_SPRITE_CONSTRUCTION_PROCESS:
 		TAILQ_INIT(&sprite->cproc.ops);
+		sprite->cproc.last_built = NULL;
 		break;
 	case PARTS_SPRITE_HGAUGE:
 	case PARTS_SPRITE_VGAUGE:
@@ -298,6 +301,8 @@ bool parts_is_visible(struct parts *parts)
 bool parts_is_visible_with(struct parts *parts, bool message_window_show)
 {
 	if (!parts->global.show)
+		return false;
+	if (parts_multi_controller && parts->scene->ctrl_stack.hidden[parts->controller_no])
 		return false;
 	for (struct parts *p = parts; p; p = p->parent) {
 		if (p->message_window && !message_window_show)
@@ -384,7 +389,6 @@ static Point calculate_offset(int mode, int w, int h)
 
 /*
  * Should be called when:
- *   - position (parts->pos) changes
  *   - width or height changes
  *   - origin mode changes
  */
@@ -398,13 +402,13 @@ static void parts_common_recalculate_hitbox(struct parts *parts, struct parts_co
 		SDL_IntersectRect(&r, &common->surface_area, &common->hitbox);
 		common->origin_offset.x -= common->surface_area.x;
 		common->origin_offset.y -= common->surface_area.y;
-		common->hitbox.x += parts->local.pos.x + common->origin_offset.x;
-		common->hitbox.y += parts->local.pos.y + common->origin_offset.y;
+		common->hitbox.x += common->origin_offset.x;
+		common->hitbox.y += common->origin_offset.y;
 	} else {
 		common->origin_offset = calculate_offset(parts->origin_mode, common->w, common->h);
 		common->hitbox = (Rectangle) {
-			.x = parts->local.pos.x + common->origin_offset.x,
-			.y = parts->local.pos.y + common->origin_offset.y,
+			.x = common->origin_offset.x,
+			.y = common->origin_offset.y,
 			.w = common->w,
 			.h = common->h,
 		};
@@ -416,6 +420,24 @@ void parts_recalculate_hitbox(struct parts *parts)
 	for (int i = 0; i < PARTS_NR_STATES; i++) {
 		parts_common_recalculate_hitbox(parts, &parts->sprites[i].common);
 	}
+}
+
+Rectangle parts_get_hitbox(struct parts *parts, enum parts_state state)
+{
+	Rectangle *r = &parts->sprites[state].common.hitbox;
+	Point pos = parts->local.pos;
+	if (parts->parent) {
+		pos.x += parts->parent->global.pos.x;
+		pos.y += parts->parent->global.pos.y;
+	}
+	float sx = parts->global.scale.x;
+	float sy = parts->global.scale.y;
+	return (Rectangle) {
+		.x = pos.x + lroundf(r->x * sx),
+		.y = pos.y + lroundf(r->y * sy),
+		.w = lroundf(r->w * sx),
+		.h = lroundf(r->h * sy),
+	};
 }
 
 static void parts_update_global_pos(struct parts *parts, Point parent_pos)
@@ -435,7 +457,6 @@ void parts_set_pos(struct parts *parts, Point pos)
 {
 	parts->local.pos.x = pos.x;
 	parts->local.pos.y = pos.y;
-	parts_recalculate_hitbox(parts);
 	parts_update_global_pos(parts, parts->parent ? parts->parent->global.pos : root_params.pos);
 	parts_dirty(parts);
 }
@@ -445,7 +466,8 @@ void parts_set_global_pos(Point pos)
 	root_params.pos = pos;
 	struct parts *parts;
 	PARTS_LIST_FOREACH(parts) {
-		parts_update_global_pos(parts, root_params.pos);
+		if (!parts->parent)
+			parts_update_global_pos(parts, root_params.pos);
 	}
 	parts_engine_dirty();
 }
@@ -584,7 +606,6 @@ static void parts_update_global_scale_x(struct parts *parts, float parent_scale_
 void parts_set_scale_x(struct parts *parts, float mag)
 {
 	parts->local.scale.x = mag;
-	parts_recalculate_hitbox(parts);
 	parts_update_global_scale_x(parts, parts->parent ? parts->parent->global.scale.x : 1.0f);
 	parts_dirty(parts);
 }
@@ -602,7 +623,6 @@ static void parts_update_global_scale_y(struct parts *parts, float parent_scale_
 void parts_set_scale_y(struct parts *parts, float mag)
 {
 	parts->local.scale.y = mag;
-	parts_recalculate_hitbox(parts);
 	parts_update_global_scale_y(parts, parts->parent ? parts->parent->global.scale.y : 1.0f);
 	parts_dirty(parts);
 }
@@ -745,6 +765,24 @@ void parts_numeral_font_init(struct parts_numeral_font *font)
 		}
 		gfx_delete_texture(&t);
 		cg_free(cg);
+	} else if (font->type == PARTS_NUMERAL_FONT_TEXT) {
+		static const char *half_width_glyphs[12] = {
+			"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "-", ","
+		};
+		static const char *full_width_glyphs[12] = {
+			"\x82\x4f", "\x82\x50", "\x82\x51", "\x82\x52", "\x82\x53",
+			"\x82\x54", "\x82\x55", "\x82\x56", "\x82\x57", "\x82\x58",
+			"\x81\x7c", "\x81\x43"
+		};
+		const char **glyphs = font->full_width ? full_width_glyphs : half_width_glyphs;
+		font->ts.font_size = NULL;
+		for (int i = 0; i < 12; i++) {
+			char *ch = (char *)glyphs[i];
+			int width = ceilf(gfx_size_char(&font->ts, ch));
+			int height = text_style_height(&font->ts);
+			gfx_init_texture_rgba(&font->cg[i], width, height, (SDL_Color){0,0,0,0});
+			gfx_render_textf(&font->cg[i], 0, 0, ch, &font->ts, false);
+		}
 	}
 }
 
@@ -836,6 +874,44 @@ static int parts_load_numeral_font_combined(int cg_no, int w[12])
 	return font_no;
 }
 
+static bool text_style_equal(struct text_style *a, struct text_style *b)
+{
+	return a->face == b->face
+		&& a->size == b->size
+		&& a->bold_width == b->bold_width
+		&& a->weight == b->weight
+		&& a->edge_left == b->edge_left
+		&& a->edge_up == b->edge_up
+		&& a->edge_right == b->edge_right
+		&& a->edge_down == b->edge_down
+		&& !memcmp(&a->color, &b->color, sizeof(SDL_Color))
+		&& !memcmp(&a->edge_color, &b->edge_color, sizeof(SDL_Color));
+}
+
+static int parts_load_numeral_font_text(struct text_style *ts, bool full_width)
+{
+	for (int i = 0; i < parts_nr_numeral_fonts; i++) {
+		struct parts_numeral_font *font = &parts_numeral_fonts[i];
+		if (font->type == PARTS_NUMERAL_FONT_TEXT && font->full_width == full_width
+				&& text_style_equal(&font->ts, ts))
+			return i;
+	}
+
+	int font_no = parts_nr_numeral_fonts++;
+	parts_numeral_fonts = xrealloc_array(parts_numeral_fonts, font_no, font_no + 1,
+			sizeof(struct parts_numeral_font));
+	struct parts_numeral_font *font = &parts_numeral_fonts[font_no];
+	font->type = PARTS_NUMERAL_FONT_TEXT;
+	font->cg_no = -1;
+	for (int i = 0; i < 12; i++) {
+		font->width[i] = -1;
+	}
+	font->ts = *ts;
+	font->full_width = full_width;
+	parts_numeral_font_init(font);
+	return font_no;
+}
+
 static bool parts_numeral_update(struct parts *parts, struct parts_numeral *num)
 {
 	// XXX: don't generate texture if number hasn't been set yet
@@ -885,7 +961,7 @@ static bool parts_numeral_update(struct parts *parts, struct parts_numeral *num)
 
 	// copy chars to texture
 	gfx_delete_texture(&num->common.texture);
-	gfx_init_texture_rgba(&num->common.texture, w, h, (SDL_Color){0, 0, 0, 255});
+	gfx_init_texture_rgba(&num->common.texture, w, h, (SDL_Color){0, 0, 0, 0});
 
 	int x = 0;
 	for (int i = nr_chars-1; i>= 0; i--) {
@@ -1647,6 +1723,56 @@ bool PE_SetNumeralLinkedCGNumberWidthWidthList(int parts_no, struct string *cg_n
 	return true;
 }
 
+static uint8_t color_clamp(int v)
+{
+	return min(255, max(0, v));
+}
+
+void PE_SetNumeralFont(int parts_no, int type, int size, int r, int g, int b,
+		float bold_weight, int edge_r, int edge_g, int edge_b, float edge_weight, int state)
+{
+	if (!parts_state_valid(--state))
+		return;
+
+	struct parts *parts = parts_get(parts_no);
+	struct parts_numeral *num = parts_get_numeral(parts, state);
+	struct text_style ts = default_text_style;
+	ts.face = type;
+	ts.size = size;
+	ts.color = (SDL_Color) { color_clamp(r), color_clamp(g), color_clamp(b), 255 };
+	ts.weight = bold_weight * 1000;
+	ts.bold_width = bold_weight;
+	ts.edge_color = (SDL_Color) {
+		color_clamp(edge_r), color_clamp(edge_g), color_clamp(edge_b), 255
+	};
+	text_style_set_edge_width(&ts, edge_weight);
+
+	int font_no = parts_load_numeral_font_text(&ts, num->full_width);
+	if (num->font_no != font_no) {
+		num->font_no = font_no;
+		parts_numeral_update(parts, num);
+	}
+}
+
+void PE_SetNumeralFullPitch(int parts_no, bool full_width, int state)
+{
+	if (!parts_state_valid(--state))
+		return;
+
+	struct parts *parts = parts_get(parts_no);
+	struct parts_numeral *num = parts_get_numeral(parts, state);
+	if (num->full_width == full_width)
+		return;
+	num->full_width = full_width;
+	if (num->font_no < 0 || parts_numeral_fonts[num->font_no].type != PARTS_NUMERAL_FONT_TEXT)
+		return;
+
+	struct text_style ts = parts_numeral_fonts[num->font_no].ts;
+	num->font_no = parts_load_numeral_font_text(&ts, full_width);
+	parts_numeral_update(parts, num);
+	return;
+}
+
 bool PE_SetNumeralNumber(int parts_no, int n, int state)
 {
 	if (!parts_state_valid(--state))
@@ -1746,6 +1872,8 @@ void PE_ReleaseAllWithoutSystem(struct page **erase_number_list)
 
 	// Drop all normal controllers and add a fresh default one.
 	parts_main_scene.ctrl_stack.nr_controllers = 0;
+	memset(parts_main_scene.ctrl_stack.hidden, 0,
+			PARTS_CONTROLLER_STACK_MAX * sizeof(parts_main_scene.ctrl_stack.hidden[0]));
 	PE_AddController(-1);
 }
 
@@ -1793,8 +1921,23 @@ void PE_SetZ(int parts_no, int z)
 	parts_set_z(parts_get(parts_no), z);
 }
 
+// In multi-controller mode, a parts number in the controller stack index range
+// is a layer ID. The system overlay ID is not a layer ID here, because it can
+// be the same as a real parts number.
+static bool parts_is_layer_id(int parts_no)
+{
+	if (!parts_multi_controller)
+		return false;
+	return parts_no >= 0 && parts_no < parts_main_scene.ctrl_stack.nr_controllers;
+}
+
 void PE_SetShow(int parts_no, bool show)
 {
+	if (parts_is_layer_id(parts_no)) {
+		parts_main_scene.ctrl_stack.hidden[parts_no] = !show;
+		parts_engine_dirty();
+		return;
+	}
 	parts_set_show(parts_get(parts_no), show);
 }
 
@@ -1852,22 +1995,14 @@ int PE_GetPartsUpperLeftPosX(int parts_no, int state)
 {
 	if (!parts_state_valid(--state))
 		return 0;
-	struct parts *parts = parts_get(parts_no);
-	int x = parts->sprites[state].common.hitbox.x;
-	if (parts->parent)
-		x += parts->parent->global.pos.x;
-	return x;
+	return parts_get_hitbox(parts_get(parts_no), state).x;
 }
 
 int PE_GetPartsUpperLeftPosY(int parts_no, int state)
 {
 	if (!parts_state_valid(--state))
 		return 0;
-	struct parts *parts = parts_get(parts_no);
-	int y = parts->sprites[state].common.hitbox.y;
-	if (parts->parent)
-		y += parts->parent->global.pos.y;
-	return y;
+	return parts_get_hitbox(parts_get(parts_no), state).y;
 }
 
 int PE_GetPartsZ(int parts_no)
@@ -1877,6 +2012,8 @@ int PE_GetPartsZ(int parts_no)
 
 bool PE_GetPartsShow(int parts_no)
 {
+	if (parts_is_layer_id(parts_no))
+		return !parts_main_scene.ctrl_stack.hidden[parts_no];
 	return parts_get(parts_no)->local.show;
 }
 
@@ -2204,6 +2341,7 @@ int PE_AddController(int controller_id)
 
 	int no = ctrl_stack->nr_controllers++;
 	ctrl_stack->active = no;
+	ctrl_stack->hidden[no] = false;
 	return no;
 }
 
@@ -2230,6 +2368,7 @@ void PE_RemoveController(struct page **erase_number_list, int controller_id)
 		p = next;
 	}
 
+	ctrl_stack->hidden[ctrl_no] = false;
 	ctrl_stack->nr_controllers--;
 	if (ctrl_stack->nr_controllers == 0) {
 		PE_AddController(-1);

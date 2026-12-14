@@ -26,7 +26,7 @@
 #include "parts_internal.h"
 #include "../hll/iarray.h"
 
-#define CURRENT_SAVE_VERSION 11
+#define CURRENT_SAVE_VERSION 13
 
 static bool want_save_is_back_scene;
 
@@ -164,10 +164,11 @@ static void save_parts_numeral(struct iarray_writer *w, struct parts_numeral *nu
 	iarray_write(w, num->show_comma);
 	iarray_write(w, num->length);
 	iarray_write(w, num->font_no);
+	iarray_write(w, num->full_width);
 }
 
 static void load_parts_numeral(struct iarray_reader *r, struct parts *parts,
-		struct parts_numeral *num)
+		struct parts_numeral *num, int version)
 {
 	num->have_num = iarray_read(r);
 	num->num = iarray_read(r);
@@ -175,6 +176,8 @@ static void load_parts_numeral(struct iarray_reader *r, struct parts *parts,
 	num->show_comma = iarray_read(r);
 	num->length = iarray_read(r);
 	num->font_no = iarray_read(r);
+	if (version >= 12)
+		num->full_width = iarray_read(r);
 
 	if (num->have_num)
 		parts_numeral_set_number(parts, num, num->num);
@@ -225,6 +228,16 @@ static void save_parts_cp_op(struct iarray_writer *w, struct parts_cp_op *op)
 		iarray_write(w, op->fill.g);
 		iarray_write(w, op->fill.b);
 		iarray_write(w, op->fill.a);
+		break;
+	case PARTS_CP_DRAW_LINE:
+		iarray_write(w, op->line.x1);
+		iarray_write(w, op->line.y1);
+		iarray_write(w, op->line.x2);
+		iarray_write(w, op->line.y2);
+		iarray_write(w, op->line.r);
+		iarray_write(w, op->line.g);
+		iarray_write(w, op->line.b);
+		iarray_write(w, op->line.a);
 		break;
 	case PARTS_CP_DRAW_CUT_CG:
 	case PARTS_CP_COPY_CUT_CG:
@@ -300,6 +313,16 @@ static struct parts_cp_op *load_parts_cp_op(struct iarray_reader *r, int version
 		op->fill.g = iarray_read(r);
 		op->fill.b = iarray_read(r);
 		op->fill.a = iarray_read(r);
+		break;
+	case PARTS_CP_DRAW_LINE:
+		op->line.x1 = iarray_read(r);
+		op->line.y1 = iarray_read(r);
+		op->line.x2 = iarray_read(r);
+		op->line.y2 = iarray_read(r);
+		op->line.r = iarray_read(r);
+		op->line.g = iarray_read(r);
+		op->line.b = iarray_read(r);
+		op->line.a = iarray_read(r);
 		break;
 	case PARTS_CP_DRAW_CUT_CG:
 	case PARTS_CP_COPY_CUT_CG:
@@ -533,7 +556,7 @@ static void load_parts_sprite(struct iarray_reader *r, struct parts *parts,
 		load_parts_animation(r, parts, &sprite->anim);
 		break;
 	case PARTS_SPRITE_NUMERAL:
-		load_parts_numeral(r, parts, &sprite->num);
+		load_parts_numeral(r, parts, &sprite->num, version);
 		break;
 	case PARTS_SPRITE_HGAUGE:
 		load_parts_gauge(r, parts, &sprite->gauge, false);
@@ -905,7 +928,49 @@ static void save_numeral_fonts(struct iarray_writer *w)
 		for (int i = 0; i < 12; i++) {
 			iarray_write(w, font->width[i]);
 		}
+		if (font->type == PARTS_NUMERAL_FONT_TEXT) {
+			struct text_style *ts = &font->ts;
+			iarray_write(w, ts->face);
+			iarray_write_float(w, ts->size);
+			iarray_write_float(w, ts->bold_width);
+			iarray_write(w, ts->weight);
+			iarray_write_float(w, ts->edge_left);
+			iarray_write_float(w, ts->edge_up);
+			iarray_write_float(w, ts->edge_right);
+			iarray_write_float(w, ts->edge_down);
+			iarray_write(w, ts->color.r);
+			iarray_write(w, ts->color.g);
+			iarray_write(w, ts->color.b);
+			iarray_write(w, ts->edge_color.r);
+			iarray_write(w, ts->edge_color.g);
+			iarray_write(w, ts->edge_color.b);
+			iarray_write(w, font->full_width);
+		}
 	}
+}
+
+static void load_numeral_font_text(struct iarray_reader *r, struct parts_numeral_font *font)
+{
+	struct text_style *ts = &font->ts;
+	ts->face = iarray_read(r);
+	ts->size = iarray_read_float(r);
+	ts->bold_width = iarray_read_float(r);
+	ts->weight = iarray_read(r);
+	ts->edge_left = iarray_read_float(r);
+	ts->edge_up = iarray_read_float(r);
+	ts->edge_right = iarray_read_float(r);
+	ts->edge_down = iarray_read_float(r);
+	ts->color.r = iarray_read(r);
+	ts->color.g = iarray_read(r);
+	ts->color.b = iarray_read(r);
+	ts->color.a = 255;
+	ts->edge_color.r = iarray_read(r);
+	ts->edge_color.g = iarray_read(r);
+	ts->edge_color.b = iarray_read(r);
+	ts->edge_color.a = 255;
+	ts->scale_x = 1.0f;
+	ts->space_scale_x = 1.0f;
+	font->full_width = iarray_read(r);
 }
 
 static void load_numeral_fonts(struct iarray_reader *r)
@@ -919,6 +984,8 @@ static void load_numeral_fonts(struct iarray_reader *r)
 		for (int i = 0; i < 12; i++) {
 			font->width[i] = iarray_read(r);
 		}
+		if (font->type == PARTS_NUMERAL_FONT_TEXT)
+			load_numeral_font_text(r, font);
 		parts_numeral_font_init(font);
 	}
 }
@@ -948,6 +1015,9 @@ static bool parts_engine_save(struct page **buffer, bool back_scene, bool save_f
 
 	iarray_write(&w, parts_main_scene.ctrl_stack.active);
 	iarray_write(&w, parts_main_scene.ctrl_stack.nr_controllers);
+	for (int i = 0; i < parts_main_scene.ctrl_stack.nr_controllers; i++) {
+		iarray_write(&w, parts_main_scene.ctrl_stack.hidden[i]);
+	}
 
 	unsigned count_pos = iarray_writer_pos(&w);
 	iarray_write(&w, 0); // size of parts list
@@ -1021,9 +1091,15 @@ static bool parts_engine_load(struct page **buffer, struct parts_scene *scene)
 			load_numeral_fonts(&r);
 	}
 
+	memset(parts_main_scene.ctrl_stack.hidden, 0, sizeof(parts_main_scene.ctrl_stack.hidden));
 	if (version > 3 || (version == 3 && parts_multi_controller)) {
 		scene->ctrl_stack.active = iarray_read(&r);
 		scene->ctrl_stack.nr_controllers = iarray_read(&r);
+		if (version >= 13) {
+			for (int i = 0; i < scene->ctrl_stack.nr_controllers; i++) {
+				scene->ctrl_stack.hidden[i] = iarray_read(&r);
+			}
+		}
 	}
 
 	int nr_parts = iarray_read(&r);

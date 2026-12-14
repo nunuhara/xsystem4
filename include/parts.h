@@ -61,6 +61,9 @@ bool PE_SetNumeralLinkedCGNumberWidthWidthList_by_index(int parts_no, int cg_no,
 bool PE_SetNumeralLinkedCGNumberWidthWidthList(int parts_no, struct string *cg_name,
 		int w0, int w1, int w2, int w3, int w4, int w5, int w6, int w7, int w8,
 		int w9, int w_minus, int w_comma, int state);
+void PE_SetNumeralFont(int parts_no, int type, int size, int r, int g, int b,
+		float bold_weight, int edge_r, int edge_g, int edge_b, float edge_weight, int state);
+void PE_SetNumeralFullPitch(int parts_no, bool full_width, int state);
 bool PE_SetNumeralNumber(int parts_no, int n, int state);
 bool PE_SetNumeralShowComma(int parts_no, bool show_comma, int state);
 bool PE_SetNumeralSpace(int parts_no, int space, int state);
@@ -178,7 +181,7 @@ struct parts_cp_command {
 	enum parts_cp_command_type type;
 	int interp_type;
 	int sx, sy, sw, sh;
-	int dx, dy, dw, dh;
+	int dx, dy, dx2, dy2, dw, dh;
 	int r, g, b, a;
 	int char_space, line_space;
 	int font_type, font_size;
@@ -203,9 +206,15 @@ bool PE_AddFillWithAlphaToPartsConstructionProcess(int parts_no, int x, int y, i
 		int r, int g, int b, int a, int state);
 bool PE_AddDrawRectToPartsConstructionProcess(int parts_no, int x, int y, int w, int h,
 		int r, int g, int b, int state);
+bool PE_AddDrawLineToPartsConstructionProcess(int parts_no, int x1, int y1, int x2, int y2,
+		int r, int g, int b, int a, int state);
 bool PE_AddDrawCutCGToPartsConstructionProcess(int parts_no, struct string *cg_name,
 		int dx, int dy, int dw, int dh, int sx, int sy, int sw, int sh, int interp_type, int state);
 bool PE_AddCopyCutCGToPartsConstructionProcess(int parts_no, struct string *cg_name,
+		int dx, int dy, int dw, int dh, int sx, int sy, int sw, int sh, int interp_type, int state);
+bool PE_AddDrawCutCGScaleToPartsConstructionProcess(int parts_no, struct string *cg_name,
+		int dx, int dy, int dw, int dh, int sx, int sy, int sw, int sh, int interp_type, int state);
+bool PE_AddCopyCutCGScaleToPartsConstructionProcess(int parts_no, struct string *cg_name,
 		int dx, int dy, int dw, int dh, int sx, int sy, int sw, int sh, int interp_type, int state);
 bool PE_AddGrayFilterToPartsConstructionProcess(int parts_no, int x, int y, int w, int h,
 		bool full_size, int state);
@@ -310,6 +319,7 @@ struct string *PE_GetText(int parts_no, int state);
 bool PE_AddPartsText(int parts_no, struct string *text, int state);
 bool PE_SetPartsTextSurfaceArea(int parts_no, int x, int y, int w, int h, int state);
 bool PE_SetFont(int parts_no, int type, int size, int r, int g, int b, float bold_weight, int edge_r, int edge_g, int edge_b, float edge_weight, int state);
+void PE_GetFont(int parts_no, int *type, int *size, int *r, int *g, int *b, float *bold_weight, int *edge_r, int *edge_g, int *edge_b, float *edge_weight, int state);
 bool PE_SetPartsFontType(int parts_no, int type, int state);
 bool PE_SetPartsFontSize(int parts_no, int size, int state);
 bool PE_SetPartsFontColor(int parts_no, int r, int g, int b, int state);
@@ -317,7 +327,9 @@ bool PE_SetPartsFontBoldWeight(int parts_no, float bold_weight, int state);
 bool PE_SetPartsFontEdgeColor(int parts_no, int r, int g, int b, int state);
 bool PE_SetPartsFontEdgeWeight(int parts_no, float edge_weight, int state);
 bool PE_SetTextCharSpace(int parts_no, int char_space, int state);
+int PE_GetTextCharSpace(int parts_no, int state);
 bool PE_SetTextLineSpace(int parts_no, int line_space, int state);
+int PE_GetTextLineSpace(int parts_no, int state);
 
 // flash.c
 bool PE_ExistsFlashFile(struct string *flash_filename);

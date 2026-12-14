@@ -39,6 +39,7 @@ void parts_cp_op_free(struct parts_cp_op *op)
 	case PARTS_CP_FILL_AMAP:
 	case PARTS_CP_FILL_WITH_ALPHA:
 	case PARTS_CP_DRAW_RECT:
+	case PARTS_CP_DRAW_LINE:
 	case PARTS_CP_GRAY_FILTER:
 		break;
 	case PARTS_CP_CG:
@@ -199,24 +200,57 @@ bool PE_AddDrawRectToPartsConstructionProcess(int parts_no, int x, int y, int w,
 	return true;
 }
 
-bool PE_AddDrawCutCGToPartsConstructionProcess(int parts_no, struct string *cg_name,
-		int dx, int dy, int dw, int dh, int sx, int sy, int sw, int sh, int interp_type, int state)
+bool PE_AddDrawLineToPartsConstructionProcess(int parts_no, int x1, int y1, int x2, int y2,
+		int r, int g, int b, int a, int state)
 {
 	if (!parts_state_valid(--state))
 		return false;
 
-	if (!asset_exists_by_name(ASSET_CG, cg_name->text, NULL)) {
+	struct parts_construction_process *cproc = get_cproc(parts_no, state);
+	struct parts_cp_op *op = xcalloc(1, sizeof(struct parts_cp_op));
+	op->type = PARTS_CP_DRAW_LINE;
+	op->line = (struct parts_cp_line) {
+		.x1 = x1, .y1 = y1, .x2 = x2, .y2 = y2,
+		.r = r, .g = g, .b = b, .a = a
+	};
+
+	parts_add_cp_op(cproc, op);
+	return true;
+}
+
+static bool add_cut_cg(int parts_no, enum parts_cp_op_type type, struct string *cg_name,
+		int dx, int dy, int dw, int dh, int sx, int sy, int sw, int sh, int interp_type,
+		bool scale, int state)
+{
+	if (!parts_state_valid(--state))
+		return false;
+
+	struct cg_metrics metrics;
+	if (!asset_cg_get_metrics_by_name(cg_name->text, &metrics)) {
 		WARNING("Invalid CG name: %s", display_sjis0(cg_name->text));
 		return false;
 	}
 
+	if (!scale) {
+		sw = max(sw, dw);
+		sh = max(sh, dh);
+	}
+	Rectangle src = { sx, sy, sw, sh };
+	Rectangle cg_rect = { 0, 0, metrics.w, metrics.h };
+	Rectangle clipped = { 0, 0, 0, 0 };
+	SDL_IntersectRect(&src, &cg_rect, &clipped);
+	if (!scale) {
+		dw = clipped.w;
+		dh = clipped.h;
+	}
+
 	struct parts_construction_process *cproc = get_cproc(parts_no, state);
 	struct parts_cp_op *op = xcalloc(1, sizeof(struct parts_cp_op));
-	op->type = PARTS_CP_DRAW_CUT_CG;
+	op->type = type;
 	op->cut_cg = (struct parts_cp_cut_cg) {
 		.cg_name = string_ref(cg_name),
 		.dx = dx, .dy = dy, .dw = dw, .dh = dh,
-		.sx = sx, .sy = sy, .sw = sw, .sh = sh,
+		.sx = clipped.x, .sy = clipped.y, .sw = clipped.w, .sh = clipped.h,
 		.interp_type = interp_type
 	};
 
@@ -224,29 +258,32 @@ bool PE_AddDrawCutCGToPartsConstructionProcess(int parts_no, struct string *cg_n
 	return true;
 }
 
+bool PE_AddDrawCutCGToPartsConstructionProcess(int parts_no, struct string *cg_name,
+		int dx, int dy, int dw, int dh, int sx, int sy, int sw, int sh, int interp_type, int state)
+{
+	return add_cut_cg(parts_no, PARTS_CP_DRAW_CUT_CG, cg_name, dx, dy, dw, dh,
+			sx, sy, sw, sh, interp_type, false, state);
+}
+
 bool PE_AddCopyCutCGToPartsConstructionProcess(int parts_no, struct string *cg_name,
 		int dx, int dy, int dw, int dh, int sx, int sy, int sw, int sh, int interp_type, int state)
 {
-	if (!parts_state_valid(--state))
-		return false;
+	return add_cut_cg(parts_no, PARTS_CP_COPY_CUT_CG, cg_name, dx, dy, dw, dh,
+			sx, sy, sw, sh, interp_type, false, state);
+}
 
-	if (!asset_exists_by_name(ASSET_CG, cg_name->text, NULL)) {
-		WARNING("Invalid CG name: %s", display_sjis0(cg_name->text));
-		return false;
-	}
+bool PE_AddDrawCutCGScaleToPartsConstructionProcess(int parts_no, struct string *cg_name,
+		int dx, int dy, int dw, int dh, int sx, int sy, int sw, int sh, int interp_type, int state)
+{
+	return add_cut_cg(parts_no, PARTS_CP_DRAW_CUT_CG, cg_name, dx, dy, dw, dh,
+			sx, sy, sw, sh, interp_type, true, state);
+}
 
-	struct parts_construction_process *cproc = get_cproc(parts_no, state);
-	struct parts_cp_op *op = xcalloc(1, sizeof(struct parts_cp_op));
-	op->type = PARTS_CP_COPY_CUT_CG;
-	op->cut_cg = (struct parts_cp_cut_cg) {
-		.cg_name = string_ref(cg_name),
-		.dx = dx, .dy = dy, .dw = dw, .dh = dh,
-		.sx = sx, .sy = sy, .sw = sw, .sh = sh,
-		.interp_type = interp_type
-	};
-
-	parts_add_cp_op(cproc, op);
-	return true;
+bool PE_AddCopyCutCGScaleToPartsConstructionProcess(int parts_no, struct string *cg_name,
+		int dx, int dy, int dw, int dh, int sx, int sy, int sw, int sh, int interp_type, int state)
+{
+	return add_cut_cg(parts_no, PARTS_CP_COPY_CUT_CG, cg_name, dx, dy, dw, dh,
+			sx, sy, sw, sh, interp_type, true, state);
 }
 
 bool PE_AddGrayFilterToPartsConstructionProcess(int parts_no, int x, int y, int w, int h,
@@ -383,21 +420,21 @@ void PE_add_construct_process(int parts_no, int state, const struct parts_cp_com
 		break;
 	case PARTS_CP_CMD_CUT_CG_BLEND:
 		PE_AddDrawCutCGToPartsConstructionProcess(parts_no, cmd->cg_name,
-				cmd->dx, cmd->dy, cmd->dw, cmd->dh, cmd->sx, cmd->sy, cmd->dw, cmd->dh,
+				cmd->dx, cmd->dy, cmd->dw, cmd->dh, cmd->sx, cmd->sy, cmd->sw, cmd->sh,
 				cmd->interp_type, state);
 		break;
 	case PARTS_CP_CMD_CUT_CG_COPY:
 		PE_AddCopyCutCGToPartsConstructionProcess(parts_no, cmd->cg_name,
-				cmd->dx, cmd->dy, cmd->dw, cmd->dh, cmd->sx, cmd->sy, cmd->dw, cmd->dh,
+				cmd->dx, cmd->dy, cmd->dw, cmd->dh, cmd->sx, cmd->sy, cmd->sw, cmd->sh,
 				cmd->interp_type, state);
 		break;
 	case PARTS_CP_CMD_CUT_CG_SCALE_BLEND:
-		PE_AddDrawCutCGToPartsConstructionProcess(parts_no, cmd->cg_name,
+		PE_AddDrawCutCGScaleToPartsConstructionProcess(parts_no, cmd->cg_name,
 				cmd->dx, cmd->dy, cmd->dw, cmd->dh, cmd->sx, cmd->sy, cmd->sw, cmd->sh,
 				cmd->interp_type, state);
 		break;
 	case PARTS_CP_CMD_CUT_CG_SCALE_COPY:
-		PE_AddCopyCutCGToPartsConstructionProcess(parts_no, cmd->cg_name,
+		PE_AddCopyCutCGScaleToPartsConstructionProcess(parts_no, cmd->cg_name,
 				cmd->dx, cmd->dy, cmd->dw, cmd->dh, cmd->sx, cmd->sy, cmd->sw, cmd->sh,
 				cmd->interp_type, state);
 		break;
@@ -412,7 +449,8 @@ void PE_add_construct_process(int parts_no, int state, const struct parts_cp_com
 		WARNING("AddConstructProcess: MulFilter unimplemented");
 		break;
 	case PARTS_CP_CMD_DRAW_LINE:
-		WARNING("AddConstructProcess: DrawLine unimplemented");
+		PE_AddDrawLineToPartsConstructionProcess(parts_no,
+				cmd->dx, cmd->dy, cmd->dx2, cmd->dy2, cmd->r, cmd->g, cmd->b, cmd->a, state);
 		break;
 	default:
 		WARNING("AddConstructProcess: unknown command %d", cmd->type);
@@ -499,9 +537,20 @@ static bool build_draw_rect(struct parts_construction_process *cproc, struct par
 	return true;
 }
 
+static bool build_draw_line(struct parts_construction_process *cproc, struct parts_cp_line *op)
+{
+	if (!cproc->common.texture.handle)
+		return false;
+	gfx_draw_line(&cproc->common.texture, op->x1, op->y1, op->x2, op->y2, op->r, op->g, op->b);
+	gfx_draw_line_to_amap(&cproc->common.texture, op->x1, op->y1, op->x2, op->y2, op->a);
+	return true;
+}
+
 static bool build_draw_cut_cg(struct parts_construction_process *cproc, struct parts_cp_cut_cg *op)
 {
 	if (!cproc->common.texture.handle)
+		return false;
+	if (op->sw <= 0 || op->sh <= 0)
 		return false;
 
 	struct cg *cg = asset_cg_load_by_name(op->cg_name->text, NULL);
@@ -521,6 +570,8 @@ static bool build_copy_cut_cg(struct parts_construction_process *cproc, struct p
 {
 	if (!cproc->common.texture.handle)
 		return false;
+	if (op->sw <= 0 || op->sh <= 0)
+		return false;
 
 	struct cg *cg = asset_cg_load_by_name(op->cg_name->text, NULL);
 	assert(cg);
@@ -535,11 +586,37 @@ static bool build_copy_cut_cg(struct parts_construction_process *cproc, struct p
 	return true;
 }
 
+static void build_text(struct parts_construction_process *cproc, struct parts_cp_text *op,
+		bool blend)
+{
+	struct string *text = string_dup(op->text);
+	char *line = text->text;
+	int y = op->y;
+	for (;;) {
+		char *end = strchr(line, '\n');
+		if (end)
+			*end = 0;
+		if (!blend) {
+			int w = ceilf(gfx_size_text(&op->style, line));
+			int h = ceilf(op->style.size + op->style.edge_up + op->style.edge_down);
+			gfx_fill_with_alpha(&cproc->common.texture, op->x, y, w, h,
+					op->style.edge_color.r, op->style.edge_color.g,
+					op->style.edge_color.b, 0);
+		}
+		gfx_render_text(&cproc->common.texture, op->x, y, line, &op->style, blend);
+		if (!end)
+			break;
+		line = end + 1;
+		y += text_style_height(&op->style) + op->line_space;
+	}
+	free_string(text);
+}
+
 static bool build_draw_text(struct parts_construction_process *cproc, struct parts_cp_text *op)
 {
 	if (!cproc->common.texture.handle)
 		return false;
-	gfx_render_text(&cproc->common.texture, op->x, op->y, op->text->text, &op->style, true);
+	build_text(cproc, op, true);
 	return true;
 }
 
@@ -547,11 +624,7 @@ static bool build_copy_text(struct parts_construction_process *cproc, struct par
 {
 	if (!cproc->common.texture.handle)
 		return false;
-	int w = ceilf(gfx_size_text (&op->style, op->text->text));
-	int h = ceilf(op->style.size + op->style.edge_up + op->style.edge_down);
-	gfx_fill_with_alpha(&cproc->common.texture, op->x, op->y, w, h,
-			op->style.edge_color.r, op->style.edge_color.g, op->style.edge_color.b, 0);
-	gfx_render_text(&cproc->common.texture, op->x, op->y, op->text->text, &op->style, false);
+	build_text(cproc, op, false);
 	return true;
 }
 
@@ -570,65 +643,54 @@ static bool build_gray_filter(struct parts_construction_process *cproc, struct p
 	return true;
 }
 
+static bool build_op(struct parts *parts, struct parts_construction_process *cproc,
+		struct parts_cp_op *op)
+{
+	switch (op->type) {
+	case PARTS_CP_CREATE:
+		return build_create(parts, cproc, &op->create);
+	case PARTS_CP_CREATE_PIXEL_ONLY:
+		return build_create_pixel_only(parts, cproc, &op->create);
+	case PARTS_CP_CG:
+		return build_cg(parts, cproc, &op->cg);
+	case PARTS_CP_FILL:
+		return build_fill(cproc, &op->fill);
+	case PARTS_CP_FILL_ALPHA_COLOR:
+		return build_fill_alpha_color(cproc, &op->fill);
+	case PARTS_CP_FILL_AMAP:
+		return build_fill_amap(cproc, &op->fill);
+	case PARTS_CP_FILL_WITH_ALPHA:
+		return build_fill_with_alpha(cproc, &op->fill);
+	case PARTS_CP_DRAW_RECT:
+		return build_draw_rect(cproc, &op->fill);
+	case PARTS_CP_DRAW_LINE:
+		return build_draw_line(cproc, &op->line);
+	case PARTS_CP_DRAW_CUT_CG:
+		return build_draw_cut_cg(cproc, &op->cut_cg);
+	case PARTS_CP_COPY_CUT_CG:
+		return build_copy_cut_cg(cproc, &op->cut_cg);
+	case PARTS_CP_DRAW_TEXT:
+		return build_draw_text(cproc, &op->text);
+	case PARTS_CP_COPY_TEXT:
+		return build_copy_text(cproc, &op->text);
+	case PARTS_CP_GRAY_FILTER:
+		return build_gray_filter(cproc, &op->filter);
+	}
+	return true;
+}
+
 bool parts_build_construction_process(struct parts *parts,
 		struct parts_construction_process *cproc)
 {
-	struct parts_cp_op *op;
-	TAILQ_FOREACH(op, &cproc->ops, entry) {
-		switch (op->type) {
-		case PARTS_CP_CREATE:
-			if (!build_create(parts, cproc, &op->create))
-				return false;
-			break;
-		case PARTS_CP_CREATE_PIXEL_ONLY:
-			if (!build_create_pixel_only(parts, cproc, &op->create))
-				return false;
-			break;
-		case PARTS_CP_CG:
-			if (!build_cg(parts, cproc, &op->cg))
-				return false;
-			break;
-		case PARTS_CP_FILL:
-			if (!build_fill(cproc, &op->fill))
-				return false;
-			break;
-		case PARTS_CP_FILL_ALPHA_COLOR:
-			if (!build_fill_alpha_color(cproc, &op->fill))
-				return false;
-			break;
-		case PARTS_CP_FILL_AMAP:
-			if (!build_fill_amap(cproc, &op->fill))
-				return false;
-			break;
-		case PARTS_CP_FILL_WITH_ALPHA:
-			if (!build_fill_with_alpha(cproc, &op->fill))
-				return false;
-			break;
-		case PARTS_CP_DRAW_RECT:
-			if (!build_draw_rect(cproc, &op->fill))
-				return false;
-			break;
-		case PARTS_CP_DRAW_CUT_CG:
-			if (!build_draw_cut_cg(cproc, &op->cut_cg))
-				return false;
-			break;
-		case PARTS_CP_COPY_CUT_CG:
-			if (!build_copy_cut_cg(cproc, &op->cut_cg))
-				return false;
-			break;
-		case PARTS_CP_DRAW_TEXT:
-			if (!build_draw_text(cproc, &op->text))
-				return false;
-			break;
-		case PARTS_CP_COPY_TEXT:
-			if (!build_copy_text(cproc, &op->text))
-				return false;
-			break;
-		case PARTS_CP_GRAY_FILTER:
-			if (!build_gray_filter(cproc, &op->filter))
-				return false;
-			break;
+	struct parts_cp_op *op = cproc->last_built
+		? TAILQ_NEXT(cproc->last_built, entry)
+		: TAILQ_FIRST(&cproc->ops);
+	for (; op; op = TAILQ_NEXT(op, entry)) {
+		if (!build_op(parts, cproc, op)) {
+			cproc->last_built = NULL;
+			return false;
 		}
+		cproc->last_built = op;
 	}
 	parts_dirty(parts);
 	return true;
@@ -651,6 +713,7 @@ bool parts_clear_construction_process(struct parts_construction_process *cproc)
 		TAILQ_REMOVE(&cproc->ops, op, entry);
 		parts_cp_op_free(op);
 	}
+	cproc->last_built = NULL;
 	return true;
 }
 

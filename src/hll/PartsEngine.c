@@ -117,6 +117,8 @@ static void PartsEngine_add_construction_process(union vm_value *ints,
 		.sh          = ints[7].i,
 		.dx          = ints[8].i,
 		.dy          = ints[9].i,
+		.dx2         = ints[10].i,
+		.dy2         = ints[11].i,
 		.dw          = ints[12].i,
 		.dh          = ints[13].i,
 		.r           = ints[14].i,
@@ -363,6 +365,32 @@ static int PartsEngine_PartsFunc(int func_id, struct page **array_int,
 		}
 		return 1;
 	}
+	case 114:  // void GetFont(int parts_no, ref font attributes..., int state)
+		REQUIRE_INTS(10);
+		REQUIRE_FLOATS(2);
+		PE_GetFont(ints[0].i, &ints[1].i, &ints[2].i,
+				&ints[3].i, &ints[4].i, &ints[5].i, &floats[0].f,
+				&ints[6].i, &ints[7].i, &ints[8].i, &floats[1].f, ints[9].i);
+		return 1;
+	case 115:  // int GetTextCharSpace(int parts_no, int state)
+		REQUIRE_INTS(3);
+		ints[2].i = PE_GetTextCharSpace(ints[0].i, ints[1].i);
+		return 1;
+	case 116:  // int GetTextLineSpace(int parts_no, int state)
+		REQUIRE_INTS(3);
+		ints[2].i = PE_GetTextLineSpace(ints[0].i, ints[1].i);
+		return 1;
+	case 127:  // void SetNumeralFont(int parts_no, font attributes..., int state)
+		REQUIRE_INTS(10);
+		REQUIRE_FLOATS(2);
+		PE_SetNumeralFont(ints[0].i, ints[1].i, ints[2].i,
+				ints[3].i, ints[4].i, ints[5].i, floats[0].f,
+				ints[6].i, ints[7].i, ints[8].i, floats[1].f, ints[9].i);
+		return 1;
+	case 129:  // void SetNumeralFullPitch(int parts_no, bool full_width, int state)
+		REQUIRE_INTS(3);
+		PE_SetNumeralFullPitch(ints[0].i, !!ints[1].i, ints[2].i);
+		return 1;
 	case 158:  // void SetFlatUpdateSpeedRate(int parts_no, float rate, int state)
 		REQUIRE_INTS(2);
 		REQUIRE_FLOATS(1);
@@ -390,6 +418,7 @@ static int PartsEngine_PartsFunc(int func_id, struct page **array_int,
 }
 
 HLL_WARN_UNIMPLEMENTED(, void, PartsEngine, StopSoundWithoutSystemSound);
+HLL_WARN_UNIMPLEMENTED(, void, PartsEngine, SetFocus, int Number);
 
 static void PartsEngine_PreLink(void);
 
@@ -591,7 +620,7 @@ HLL_LIBRARY(PartsEngine,
 	    HLL_EXPORT(GetMessageVariableBool, PE_GetMessageVariableBool),
 	    HLL_EXPORT(GetMessageVariableString, PE_GetMessageVariableString),
 	    HLL_EXPORT(SetDelegateIndex, PE_SetDelegateIndex),
-	    HLL_TODO_EXPORT(SetFocus, PartsEngine_SetFocus),
+	    HLL_EXPORT(SetFocus, PartsEngine_SetFocus),
 	    HLL_TODO_EXPORT(IsFocus, PartsEngine_IsFocus),
 	    HLL_EXPORT(SetComponentType, PE_SetComponentType),
 	    HLL_EXPORT(GetComponentType, PE_GetComponentType),
@@ -884,7 +913,7 @@ HLL_LIBRARY(PartsEngine,
 	    HLL_EXPORT(Parts_AddGrayFilterToPartsConstructionProcess, PE_AddGrayFilterToPartsConstructionProcess),
 	    HLL_TODO_EXPORT(Parts_AddAddFilterToPartsConstructionProcess, PartsEngine_Parts_AddAddFilterToPartsConstructionProcess),
 	    HLL_TODO_EXPORT(Parts_AddMulFilterToPartsConstructionProcess, PartsEngine_Parts_AddMulFilterToPartsConstructionProcess),
-	    HLL_TODO_EXPORT(Parts_AddDrawLineToPartsConstructionProcess, PartsEngine_Parts_AddDrawLineToPartsConstructionProcess),
+	    HLL_EXPORT(Parts_AddDrawLineToPartsConstructionProcess, PE_AddDrawLineToPartsConstructionProcess),
 	    HLL_EXPORT(Parts_BuildPartsConstructionProcess, PE_BuildPartsConstructionProcess),
 	    HLL_EXPORT(Parts_AddDrawTextToPartsConstructionProcess, PE_AddDrawTextToPartsConstructionProcess),
 	    HLL_EXPORT(Parts_AddCopyTextToPartsConstructionProcess, PE_AddCopyTextToPartsConstructionProcess),
