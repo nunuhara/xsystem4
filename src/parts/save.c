@@ -1091,7 +1091,7 @@ static bool parts_engine_load(struct page **buffer, struct parts_scene *scene)
 			load_numeral_fonts(&r);
 	}
 
-	memset(parts_main_scene.ctrl_stack.hidden, 0, sizeof(parts_main_scene.ctrl_stack.hidden));
+	memset(scene->ctrl_stack.hidden, 0, sizeof(scene->ctrl_stack.hidden));
 	if (version > 3 || (version == 3 && parts_multi_controller)) {
 		scene->ctrl_stack.active = iarray_read(&r);
 		scene->ctrl_stack.nr_controllers = iarray_read(&r);
