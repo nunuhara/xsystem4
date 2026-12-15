@@ -340,6 +340,7 @@ static void scenario_jump(int address)
 		unref_call_frame(&call_stack[i]);
 	}
 	call_stack_ptr = 0;
+	stack_ptr = 0;
 	instr_ptr = address;
 }
 
@@ -358,6 +359,7 @@ static void scenario_call(int slot)
 		.struct_page = -1,
 	};
 	call_stack_ptr = 1;
+	stack_ptr = 0;
 	instr_ptr = ain->functions[fno].address;
 }
 

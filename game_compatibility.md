@@ -86,8 +86,8 @@ issues, please let me know or open a pull request to update this table.
 | ランスIX－ヘルマン革命－                                | Supported   |       |
 | Rance IX - The Helmanian Revolution (EN)                | Unknown     |       |
 | 武想少女隊ぶれいど☆ブライダーズ                         | Supported   |       |
-| イブニクル                                              | Unsupported |       |
-| Evenicle (EN)                                           | Unsupported |       |
+| イブニクル                                              | Supported   |       |
+| Evenicle (EN)                                           | Unknown     |       |
 | ランス03 リーザス陥落                                   | Unsupported |       |
 | Rance 03 -The Fall of Leazas- (EN)                      | Unsupported |       |
 | 妻みぐい3                                               | Unsupported |       |
