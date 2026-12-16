@@ -61,10 +61,7 @@ static int SystemService_GetMixerName(int n, struct string **name)
 
 static bool SystemService_GetMixerDefaultVolume(int n, int *volume)
 {
-	if (n < 0 || (unsigned)n >= config.mixer_nr_channels)
-		return false;
-	*volume = config.mixer_volumes[n];
-	return true;
+	return mixer_get_default_volume(n, volume);
 }
 
 static bool SystemService_SetMixerName(int n, struct string *name)
