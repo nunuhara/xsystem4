@@ -84,7 +84,7 @@ issues, please let me know or open a pull request to update this table.
 | ランス01 光をもとめて                                   | Supported   |       |
 | Rance 01 - Quest for Hikari (EN)                        | Supported   |       |
 | ランスIX－ヘルマン革命－                                | Supported   |       |
-| Rance IX - The Helmanian Revolution (EN)                | Unknown     |       |
+| Rance IX - The Helmanian Revolution (EN)                | Supported     |       |
 | 武想少女隊ぶれいど☆ブライダーズ                         | Supported   |       |
 | イブニクル                                              | Supported   |       |
 | Evenicle (EN)                                           | Unknown     |       |
