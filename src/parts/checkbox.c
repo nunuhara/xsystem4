@@ -71,7 +71,7 @@ static void checkbox_draw_label(struct parts *parts)
 			continue;
 		Texture t;
 		int w = bw + tw, h = max(bh, th);
-		gfx_init_texture_blank(&t, w, h);
+		gfx_init_texture_rgba(&t, w, h, (SDL_Color){0, 0, 0, 0});
 		if (c->texture.handle) {
 			gfx_copy_with_alpha_map(&t, 0, (h - bh) / 2, &c->texture, 0, 0, c->w, c->h);
 			gfx_delete_texture(&c->texture);
