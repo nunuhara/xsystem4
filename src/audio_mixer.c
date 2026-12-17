@@ -23,6 +23,7 @@
 
 #include "system4.h"
 #include "system4/archive.h"
+#include "system4/ex.h"
 #include "system4/utfsjis.h"
 
 #include "audio.h"
@@ -88,6 +89,7 @@ struct mixer {
 	sts_mixer_stream_t stream;
 	int voice;
 	atomic_bool muted;
+	int default_volume;
 	float data[CHUNK_SIZE * 2];
 	char *name;
 
@@ -99,6 +101,7 @@ struct mixer {
 static struct mixer *master = NULL;
 static struct mixer *mixers = NULL;
 static int nr_mixers = 0;
+static int nr_public_mixers = 0;
 
 static SDL_AudioDeviceID audio_device = 0;
 
@@ -623,14 +626,102 @@ void channel_close(struct channel *ch)
 	free(ch);
 }
 
+// "マスター"
 #define SJIS_MASTER "\x83\x7d\x83\x58\x83\x5e\x81\x5b"
+// "音声"
 #define SJIS_VOICE  "\x89\xb9\x90\xba"
+// "Ｅ＿サウンドグループ設定"
+#define SJIS_SOUND_GROUP_TABLE "\x82\x64\x81\x51\x83\x54\x83\x45\x83\x93\x83\x68\x83\x4f\x83\x8b\x81\x5b\x83\x76\x90\xdd\x92\xe8"
+// "デフォルトボリューム"
+#define SJIS_DEFAULT_VOLUME "\x83\x66\x83\x74\x83\x48\x83\x8b\x83\x67\x83\x7b\x83\x8a\x83\x85\x81\x5b\x83\x80"
+// "対応音声グループ番号"
+#define SJIS_VOICE_GROUP_NO "\x91\xce\x89\x9e\x89\xb9\x90\xba\x83\x4f\x83\x8b\x81\x5b\x83\x76\x94\xd4\x8d\x86"
 
-void mixer_init(void)
+static void mixer_add_child(struct mixer *parent, struct mixer *child)
+{
+	child->parent = parent;
+	parent->children = xrealloc_array(parent->children, parent->nr_children,
+					  parent->nr_children + 1, sizeof(struct mixer *));
+	parent->children[parent->nr_children++] = child;
+}
+
+static bool mixer_init_from_ex(void)
+{
+	if (!config.ex_path)
+		return false;
+	struct ex *ex = ex_read_file(config.ex_path);
+	if (!ex)
+		return false;
+
+	bool ok = false;
+	struct ex_table *table = ex_get_table(ex, SJIS_SOUND_GROUP_TABLE);
+	if (!table)
+		goto done;
+	int default_vol_col = ex_col_from_name(table, SJIS_DEFAULT_VOLUME);
+	if (default_vol_col < 0)
+		goto done;
+	int voice_group_col = ex_col_from_name(table, SJIS_VOICE_GROUP_NO);
+
+	int count = 0;
+	while (ex_row_at_int_key(table, count) >= 0)
+		count++;
+	if (count <= 0)
+		goto done;
+
+	nr_mixers = count;
+	nr_public_mixers = count;
+	mixers = xcalloc(nr_mixers, sizeof(struct mixer));
+	master = &mixers[0];
+
+	for (int i = 0; i < nr_mixers; i++) {
+		int row = ex_row_at_int_key(table, i);
+		if (i < (int)config.mixer_nr_channels)
+			mixers[i].name = strdup(config.mixer_channels[i]);
+		else
+			mixers[i].name = strdup("");
+
+		int volume = 80;
+		struct ex_value *vol_v = ex_table_get(table, row, default_vol_col);
+		if (vol_v) {
+			if (vol_v->type == EX_FLOAT)
+				volume = clamp(0, 100, (int)lroundf(vol_v->f * 100.0f));
+			else if (vol_v->type == EX_INT)
+				volume = clamp(0, 100, vol_v->i);
+		}
+		mixers[i].default_volume = volume;
+
+		if (i > 0) {
+			// In KiwiSoundEngine, groups 0-5 are fixed
+			// (0: Master, 1: BGM, 2: SE, 3: Voice, 4: GimicSE, 5: BackVoice):
+			// groups 1-5 have parent 0, and groups 6+ have parent 5 if
+			// 対応音声グループ番号 >= 0 or parent 3 otherwise.
+			int parent_idx = 0;
+			if (i >= 6) {
+				int voice_group = -1;
+				if (voice_group_col >= 0) {
+					struct ex_value *vg_v = ex_table_get(table, row, voice_group_col);
+					if (vg_v && vg_v->type == EX_INT)
+						voice_group = vg_v->i;
+				}
+				parent_idx = voice_group >= 0 ? 5 : 3;
+				if (parent_idx >= nr_mixers)
+					parent_idx = 0;
+			}
+			mixer_add_child(&mixers[parent_idx], &mixers[i]);
+		}
+	}
+	ok = true;
+done:
+	ex_free(ex);
+	return ok;
+}
+
+static void mixer_init_from_ini(void)
 {
 	// initialize mixer naming
 	if (!config.mixer_nr_channels) {
 		nr_mixers = 3;
+		nr_public_mixers = 0;
 		mixers = xcalloc(nr_mixers, sizeof(struct mixer));
 		mixers[0].name = strdup("Music");
 		mixers[1].name = strdup("Sound");
@@ -643,6 +734,7 @@ void mixer_init(void)
 		if (!strcmp(config.mixer_channels[0], "Master") || !strcmp(config.mixer_channels[0], SJIS_MASTER)) {
 			need_master = 0;
 		}
+		nr_public_mixers = config.mixer_nr_channels;
 		nr_mixers = config.mixer_nr_channels + need_master;
 		mixers = xcalloc(nr_mixers, sizeof(struct mixer));
 		for (unsigned i = 0; i < config.mixer_nr_channels; i++) {
@@ -664,19 +756,28 @@ void mixer_init(void)
 	for (int i = 0; i < nr_mixers; i++) {
 		if (&mixers[i] == master)
 			continue;
-		mixers[i].parent = parent;
-		parent->children = xrealloc_array(parent->children, parent->nr_children, parent->nr_children+1, sizeof(struct mixer*));
-		parent->children[parent->nr_children++] = &mixers[i];
+		mixer_add_child(parent, &mixers[i]);
 		if (!strcmp(mixers[i].name, "Voice") || !strcmp(mixers[i].name, SJIS_VOICE)) {
 			parent = &mixers[i];
 		}
 	}
 
+	for (int i = 0; i < nr_mixers; i++) {
+		mixers[i].default_volume = i < (int)config.mixer_nr_channels
+			? config.mixer_volumes[i]
+			: config.default_volume;
+	}
+}
+
+void mixer_init(void)
+{
+	if (!mixer_init_from_ex())
+		mixer_init_from_ini();
+
 	// initialize mixers
 	for (int i = 0; i < nr_mixers; i++) {
 		sts_mixer_init(&mixers[i].mixer, 44100, STS_MIXER_SAMPLE_FORMAT_FLOAT);
-		int volume = i < (int)config.mixer_nr_channels ? config.mixer_volumes[i] : config.default_volume;
-		mixers[i].mixer.gain = clamp(0.0f, 1.0f, (float)volume / 100.0f);
+		mixers[i].mixer.gain = clamp(0.0f, 1.0f, (float)mixers[i].default_volume / 100.0f);
 	}
 
 	// initialize mixer streams
@@ -707,21 +808,21 @@ void mixer_init(void)
 
 int mixer_get_numof(void)
 {
-	// Return the number of mixers specified in System40.ini, even if
-	// xsystem4 added more mixers.
-	return config.mixer_nr_channels;
+	// Return the number of public mixers (from EX sound group table or
+	// System40.ini), even if xsystem4 added an extra master mixer.
+	return nr_public_mixers;
 }
 
 const char *mixer_get_name(int n)
 {
-	if (n < 0 || n >= config.mixer_nr_channels)
+	if (n < 0 || n >= nr_public_mixers)
 		return NULL;
 	return mixers[n].name;
 }
 
 int mixer_set_name(int n, const char *name)
 {
-	if (n < 0 || n >= config.mixer_nr_channels)
+	if (n < 0 || n >= nr_public_mixers)
 		return 0;
 	free(mixers[n].name);
 	mixers[n].name = strdup(name);
@@ -730,12 +831,20 @@ int mixer_set_name(int n, const char *name)
 
 int mixer_get_volume(int n, int *volume)
 {
-	if (n < 0 || n >= config.mixer_nr_channels) {
+	if (n < 0 || n >= nr_public_mixers) {
 		return 0;
 	}
 	SDL_LockAudioDevice(audio_device);
 	*volume = clamp(0, 100, (int)(mixers[n].mixer.gain * 100));
 	SDL_UnlockAudioDevice(audio_device);
+	return 1;
+}
+
+int mixer_get_default_volume(int n, int *volume)
+{
+	if (n < 0 || n >= nr_public_mixers)
+		return 0;
+	*volume = mixers[n].default_volume;
 	return 1;
 }
 
@@ -758,7 +867,7 @@ float mixer_get_effective_volume(int n)
 
 int mixer_set_volume(int n, int volume)
 {
-	if (n < 0 || n >= config.mixer_nr_channels)
+	if (n < 0 || n >= nr_public_mixers)
 		return 0;
 	SDL_LockAudioDevice(audio_device);
 	mixers[n].mixer.gain = clamp(0.0f, 1.0f, (float)volume / 100.0f);
@@ -767,7 +876,7 @@ int mixer_set_volume(int n, int volume)
 }
 int mixer_get_mute(int n, int *mute)
 {
-	if (n < 0 || n >= config.mixer_nr_channels)
+	if (n < 0 || n >= nr_public_mixers)
 		return 0;
 	*mute = mixers[n].muted;
 	return 1;
@@ -775,7 +884,7 @@ int mixer_get_mute(int n, int *mute)
 
 int mixer_set_mute(int n, int mute)
 {
-	if (n < 0 || n >= config.mixer_nr_channels)
+	if (n < 0 || n >= nr_public_mixers)
 		return 0;
 	mixers[n].muted = !!mute;
 	return 1;
