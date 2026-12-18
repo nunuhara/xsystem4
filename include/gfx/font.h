@@ -85,6 +85,7 @@ struct text_style {
 	float scale_x;
 	float space_scale_x;
 	float font_spacing;
+	float advance_edges;
 
 	// cached, for SengokuRanceFont
 	struct font_size *font_size;
@@ -116,11 +117,6 @@ static inline float text_style_edge_width(struct text_style *ts)
 	return max(max(ts->edge_up, ts->edge_down), max(ts->edge_left, ts->edge_right));
 }
 
-static inline bool text_style_has_edge(struct text_style *ts)
-{
-	return text_style_edge_width(ts) > 0.01f;
-}
-
 static inline void text_style_set_edge_width(struct text_style *ts, float w)
 {
 	ts->edge_left = w;
@@ -129,7 +125,12 @@ static inline void text_style_set_edge_width(struct text_style *ts, float w)
 	ts->edge_down = w;
 }
 
-extern bool gfx_text_advance_edges;
+static inline int text_style_expand_size(struct text_style *ts)
+{
+	return ceilf(max(max(ts->edge_left, ts->edge_right), ts->bold_width));
+}
+
+extern bool gfx_have_fnl_font;
 
 void gfx_font_init(void);
 void ft_font_init(void);

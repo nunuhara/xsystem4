@@ -35,7 +35,7 @@ void parts_button_style_init(struct parts_button_style *s, int w, int h)
 		.font = {
 			.face = FONT_GOTHIC, .size = 16,
 			.color = {0, 0, 0, 255}, .edge_color = {0, 0, 0, 255},
-			.scale_x = 1, .space_scale_x = 1,
+			.scale_x = 1, .space_scale_x = 1, .advance_edges = true
 		},
 		.cg_name = string_ref(&EMPTY_STRING),
 		.flat_name = string_ref(&EMPTY_STRING),

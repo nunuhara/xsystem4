@@ -97,5 +97,6 @@ extern bool game_rance7_mg;
 extern bool game_rance8;
 extern bool game_rance8_mg;
 extern bool game_dungeons_and_dolls;
+extern bool game_evenicle_mg;
 
 #endif /* XSYSTEM4_H */

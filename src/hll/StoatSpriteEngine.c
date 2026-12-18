@@ -90,6 +90,7 @@ struct text_style text_sprite_ts = {
 	.scale_x = 1.0,
 	.space_scale_x = 1.0,
 	.font_spacing = 0.0,
+	.advance_edges = false,
 	.font_size = NULL,
 };
 

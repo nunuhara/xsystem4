@@ -123,6 +123,7 @@ cJSON *text_style_to_json(struct text_style *ts, bool verbose)
 	cJSON_AddNumberToObject(obj, "scale_x", ts->scale_x);
 	cJSON_AddNumberToObject(obj, "space_scale_x", ts->space_scale_x);
 	cJSON_AddNumberToObject(obj, "font_spacing", ts->font_spacing);
+	cJSON_AddBoolToObject(obj, "advance_edges", ts->advance_edges);
 	return obj;
 }
 

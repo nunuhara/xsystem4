@@ -162,6 +162,7 @@ static struct sr_text_properties default_text_properties = {
 		.scale_x = 1.0,
 		.space_scale_x = 1.0,
 		.font_spacing = 0.0,
+		.advance_edges = false,
 		.font_size = NULL
 	}
 };

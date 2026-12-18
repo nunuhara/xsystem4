@@ -22,6 +22,7 @@
 
 #include "gfx/gfx.h"
 #include "gfx/font.h"
+#include "sact.h"
 #include "xsystem4.h"
 
 /*
@@ -44,8 +45,7 @@
 struct font *font_ttf[2] = {0};
 struct font *font_fnl[MAX_FNL_FONTS] = {0};
 
-// Controls whether edge widths are taken into account during text layout.
-bool gfx_text_advance_edges = false;
+bool gfx_have_fnl_font = false;
 
 static struct font *load_font(enum font_face type)
 {
@@ -94,6 +94,7 @@ void gfx_font_init(void)
 			font_fnl[i] = fnl_font_load(fnl, i);
 		}
 	}
+	text_sprite_ts.advance_edges = gfx_have_fnl_font;
 	font_initialized = true;
 }
 
@@ -170,8 +171,8 @@ float gfx_size_char_unstyled(struct text_style *ts, const char *ch)
 float gfx_size_char(struct text_style *ts, const char *ch)
 {
 	float w = gfx_size_char_unstyled(ts, ch);
-	if (gfx_text_advance_edges)
-		w += ts->edge_left + ts->edge_right + ceilf(ts->bold_width)*2;
+	if (ts->advance_edges)
+		w += text_style_expand_size(ts) * 2;
 	return w * ts->scale_x;
 }
 
@@ -189,16 +190,16 @@ float gfx_size_char_extent(struct text_style *ts, const char *ch)
 	if (!glyph)
 		return w;
 	float glyph_w = glyph->rect.w * config.text_x_scale;
-	if (gfx_text_advance_edges)
-		glyph_w += ts->edge_left + ts->edge_right + ceilf(ts->bold_width)*2;
+	if (ts->advance_edges)
+		glyph_w += text_style_expand_size(ts) * 2;
 	return max(w, glyph_w * ts->scale_x);
 }
 
 float gfx_size_text(struct text_style *ts, const char *text)
 {
 	struct font_size *size = text_style_font_size(ts);
-	float edge_advance = gfx_text_advance_edges
-		? ts->edge_left + ts->edge_right + ceilf(ts->bold_width)*2
+	float edge_advance = ts->advance_edges
+		? text_style_expand_size(ts) * 2
 		: 0.0f;
 	float x = 0.0f;
 	while (*text) {
@@ -206,7 +207,7 @@ float gfx_size_text(struct text_style *ts, const char *text)
 		x += edge_advance;
 		text = sjis_skip_char(text);
 	}
-	return x * ts->scale_x;;
+	return x * ts->scale_x;
 }
 
 float gfx_get_actual_font_size(unsigned face, float size)
@@ -282,8 +283,8 @@ float gfx_render_textf(Texture *dst, float x, int y, char *msg, struct text_styl
 	struct font_size *font_size = text_style_font_size(ts);
 	float edge_width = text_style_edge_width(ts);
 
-	float edge_advance = gfx_text_advance_edges
-		? edge_width + ceilf(ts->bold_width)
+	float edge_advance = ts->advance_edges
+		? text_style_expand_size(ts)
 		: 0.f;
 
 	enum text_render_mode mode = blend ? RENDER_BLENDED : RENDER_COPY;

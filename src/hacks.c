@@ -39,6 +39,7 @@ bool game_rance7_mg = false;
 bool game_rance8 = false;
 bool game_rance8_mg = false;
 bool game_dungeons_and_dolls = false;
+bool game_evenicle_mg = false;
 
 static void write_instruction0(struct buffer *out, enum opcode op)
 {
@@ -315,4 +316,6 @@ void apply_game_specific_hacks(struct ain *ain)
 	// XXX: we don't rely on game_name because mods change it
 	if (ain_get_library(ain, "SengokuRanceFont") >= 0)
 		game_rance7_mg = true;
+	if (ain_get_library(ain, "ReplaceText") >= 0)
+		game_evenicle_mg = true;
 }

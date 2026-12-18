@@ -109,6 +109,7 @@ int CharSpriteManager_CreateHandle(void)
 	chars.sprites[handle] = xcalloc(1, sizeof(struct charsprite));
 	sprite_init(&chars.sprites[handle]->sp);
 	chars.sprites[handle]->ts.scale_x = 1.0f;
+	chars.sprites[handle]->ts.advance_edges = gfx_have_fnl_font;
 	return handle;
 }
 

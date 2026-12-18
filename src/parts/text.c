@@ -83,11 +83,19 @@ static const char *parts_text_append_char(struct parts_text *t, const char *str)
 	struct parts_text_char *ch = &line->chars[line->nr_chars++];
 
 	ch->off = text_style_offset(&t->ts);
+	if (t->use_float_coordinates)
+		ch->off.x = 0;
 	int len = extract_sjis_char(str, ch->ch);
 	int width = gfx_size_char(&t->ts, ch->ch);
 	int height = text_style_height(&t->ts);
 	gfx_init_texture_rgba(&ch->t, width, height, (SDL_Color){0,0,0,0});
 	ch->advance = ceilf(gfx_render_textf(&ch->t, 0, 0, ch->ch, &t->ts, false));
+	// XXX: The `use_float_coordinates` flag disables char spacing and edge advance.
+	//      (Evenicle EN)
+	if (t->use_float_coordinates) {
+		ch->advance -= t->ts.font_spacing;
+		ch->advance -= text_style_expand_size(&t->ts) * 2;
+	}
 	line->width += ch->advance;
 	line->height = max(line->height, height);
 	return str + len;
@@ -339,11 +347,81 @@ bool PE_SetTextCharSpace(int parts_no, int char_space, int state)
 
 	struct parts *parts = parts_get(parts_no);
 	struct parts_text *text = parts_get_text(parts, state);
-	if (text->ts.font_spacing == char_space)
+	if (fabs(text->ts.font_spacing - char_space) < 0.001)
 		return true;
 	text->ts.font_spacing = char_space;
 	parts_text_rerender(parts, text);
 	return true;
+}
+
+// Evenicle EN
+void PE_SetTextCharSpaceFloat(int parts_no, float char_space, int state)
+{
+	if (!parts_state_valid(--state))
+		return;
+
+	struct parts *parts = parts_get(parts_no);
+	struct parts_text *text = parts_get_text(parts, state);
+	if (fabs(text->ts.font_spacing - char_space) < 0.001)
+		return;
+	text->ts.font_spacing = char_space;
+	parts_text_rerender(parts, text);
+}
+
+// Evenicle EN
+void PE_SetTextXOffset(int parts_no, float x_offset, int state)
+{
+	if (!parts_state_valid(--state))
+		return;
+
+	struct parts *parts = parts_get(parts_no);
+	struct parts_text *text = parts_get_text(parts, state);
+	if (fabs(text->x_offset - x_offset) < 0.001)
+		return;
+	text->x_offset = x_offset;
+	parts_text_rerender(parts, text);
+}
+
+// Evenicle EN
+void PE_SetTextScaleX(int parts_no, float scale_x, int state)
+{
+	if (!parts_state_valid(--state))
+		return;
+
+	struct parts *parts = parts_get(parts_no);
+	struct parts_text *text = parts_get_text(parts, state);
+	if (fabs(text->ts.scale_x - scale_x) < 0.001)
+		return;
+	text->ts.scale_x = scale_x;
+	parts_text_rerender(parts, text);
+}
+
+// Evenicle EN
+void PE_SetTextSpaceScaleX(int parts_no, float space_scale_x, int state)
+{
+	if (!parts_state_valid(--state))
+		return;
+
+	struct parts *parts = parts_get(parts_no);
+	struct parts_text *text = parts_get_text(parts, state);
+	if (fabs(text->ts.space_scale_x - space_scale_x) < 0.001)
+		return;
+	text->ts.space_scale_x = space_scale_x;
+	parts_text_rerender(parts, text);
+}
+
+// Evenicle EN
+void PE_SetTextUseFloatCoordinates(int parts_no, bool use_float_coordinates, int state)
+{
+	if (!parts_state_valid(--state))
+		return;
+
+	struct parts *parts = parts_get(parts_no);
+	struct parts_text *text = parts_get_text(parts, state);
+	if (text->use_float_coordinates == use_float_coordinates)
+		return;
+	text->use_float_coordinates = use_float_coordinates;
+	parts_text_rerender(parts, text);
 }
 
 int PE_GetTextCharSpace(int parts_no, int state)

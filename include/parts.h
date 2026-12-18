@@ -226,6 +226,16 @@ bool PE_AddDrawTextToPartsConstructionProcess(int parts_no, int x, int y, struct
 		int type, int size, int r, int g, int b, float bold_weight,
 		int edge_r, int edge_g, int edge_b, float edge_weight,
 		int char_space, int line_space, int state);
+bool PE_Parts_AddDrawTextToPartsConstructionProcess2(int parts_no, int x, int y,
+		struct string *text, int type, int size, int r, int g, int b,
+		float bold_weight, int edge_r, int edge_g, int edge_b, float edge_weight,
+		float char_space, float x_offset, float scale_x, float space_scale_x,
+		int line_space, int state);
+bool PE_Parts_AddCopyTextToPartsConstructionProcess2(int parts_no, int x, int y,
+		struct string *text, int type, int size, int r, int g, int b,
+		float bold_weight, int edge_r, int edge_g, int edge_b, float edge_weight,
+		float char_space, float x_offset, float scale_x, float space_scale_x,
+		int line_space, int state);
 bool PE_BuildPartsConstructionProcess(int parts_no, int state);
 bool PE_ClearPartsConstructionProcess(int parts_no, int state);
 bool PE_SetPartsConstructionSurfaceArea(int parts_no, int x, int y, int w, int h, int state);
@@ -327,6 +337,11 @@ bool PE_SetPartsFontBoldWeight(int parts_no, float bold_weight, int state);
 bool PE_SetPartsFontEdgeColor(int parts_no, int r, int g, int b, int state);
 bool PE_SetPartsFontEdgeWeight(int parts_no, float edge_weight, int state);
 bool PE_SetTextCharSpace(int parts_no, int char_space, int state);
+void PE_SetTextCharSpaceFloat(int parts_no, float char_space, int state);
+void PE_SetTextXOffset(int parts_no, float x_offset, int state);
+void PE_SetTextScaleX(int parts_no, float scale_x, int state);
+void PE_SetTextSpaceScaleX(int parts_no, float space_scale_x, int state);
+void PE_SetTextUseFloatCoordinates(int parts_no, bool use_float_coordinates, int state);
 int PE_GetTextCharSpace(int parts_no, int state);
 bool PE_SetTextLineSpace(int parts_no, int line_space, int state);
 int PE_GetTextLineSpace(int parts_no, int state);

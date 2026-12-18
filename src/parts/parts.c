@@ -251,6 +251,7 @@ static struct text_style default_text_style = {
 	.scale_x = 1.0f,
 	.space_scale_x = 1.0f,
 	.font_spacing = 0.0f,
+	.advance_edges = true,
 	.font_size = NULL
 };
 

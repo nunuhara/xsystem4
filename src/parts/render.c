@@ -131,7 +131,7 @@ static void parts_render_text(struct parts *parts, struct parts_text *t)
 	};
 	float blend_rate = parts->global.alpha / 255.0;
 
-	int x = parts->global.pos.x + t->common.origin_offset.x;
+	int x = parts->global.pos.x + t->common.origin_offset.x + t->x_offset;
 	int y = parts->global.pos.y + t->common.origin_offset.y;
 	for (int i = 0; i < t->nr_lines; i++) {
 		struct parts_text_line *line = &t->lines[i];

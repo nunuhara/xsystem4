@@ -559,6 +559,7 @@ static void sact_text_metrics_to_text_style(struct text_style *ts, union vm_valu
 		.scale_x = 1.0f,
 		.space_scale_x = 1.0f,
 		.font_spacing = 0.0f,
+		.advance_edges = gfx_have_fnl_font,
 		.font_size = NULL
 	};
 }

@@ -420,6 +420,9 @@ static int PartsEngine_PartsFunc(int func_id, struct page **array_int,
 HLL_WARN_UNIMPLEMENTED(, void, PartsEngine, StopSoundWithoutSystemSound);
 HLL_WARN_UNIMPLEMENTED(, void, PartsEngine, SetFocus, int Number);
 
+HLL_WARN_UNIMPLEMENTED(, void, PartsEngine, Parts_SetTextUseVerticalHinting, int partsId,
+		bool useVerticalHinting, int state);
+
 static void PartsEngine_PreLink(void);
 
 HLL_LIBRARY(PartsEngine,
@@ -1008,7 +1011,16 @@ HLL_LIBRARY(PartsEngine,
 	    HLL_EXPORT(SetAlphaForBackScene, PE_SetAlphaForBackScene),
 	    HLL_EXPORT(SetShowForBackScene, PE_SetShowForBackScene),
 	    HLL_EXPORT(SaveBackScene, PE_SaveBackScene),
-	    HLL_EXPORT(LoadBackScene, PE_LoadBackScene)
+	    HLL_EXPORT(LoadBackScene, PE_LoadBackScene),
+	    // Evenicle (EN)
+	    HLL_EXPORT(Parts_SetTextCharSpaceFloat, PE_SetTextCharSpaceFloat),
+	    HLL_EXPORT(Parts_SetTextXOffset, PE_SetTextXOffset),
+	    HLL_EXPORT(Parts_SetTextScaleX, PE_SetTextScaleX),
+	    HLL_EXPORT(Parts_SetTextSpaceScaleX, PE_SetTextSpaceScaleX),
+	    HLL_EXPORT(Parts_SetTextUseFloatCoordinates, PE_SetTextUseFloatCoordinates),
+	    HLL_EXPORT(Parts_SetTextUseVerticalHinting, PartsEngine_Parts_SetTextUseVerticalHinting),
+	    HLL_EXPORT(Parts_AddDrawTextToPartsConstructionProcess2, PE_Parts_AddDrawTextToPartsConstructionProcess2),
+	    HLL_EXPORT(Parts_AddCopyTextToPartsConstructionProcess2, PE_Parts_AddCopyTextToPartsConstructionProcess2)
 	    );
 
 static struct ain_hll_function *get_fun(int libno, const char *name)
