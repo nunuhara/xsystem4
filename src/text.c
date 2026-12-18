@@ -203,7 +203,7 @@ float gfx_size_text(struct text_style *ts, const char *text)
 		: 0.0f;
 	float x = 0.0f;
 	while (*text) {
-		x += font_size_char(size, char_to_code(text, size->font->charmap));
+		x += roundf(font_size_char(size, char_to_code(text, size->font->charmap)));
 		x += edge_advance;
 		text = sjis_skip_char(text);
 	}
@@ -254,7 +254,7 @@ float _gfx_render_text(Texture *dst, char *msg, struct text_render_metrics *tm)
 		}
 
 		// advance
-		pos_x += glyph->advance * scale_x * config.text_x_scale + tm->font_spacing;
+		pos_x += roundf(glyph->advance * scale_x * config.text_x_scale + tm->font_spacing);
 		pos_x += tm->edge_spacing;
 	}
 	return pos_x - tm->x;

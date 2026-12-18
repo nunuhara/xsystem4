@@ -258,7 +258,10 @@ float ChipmunkSpriteEngine_SP_GetTextWidthFloat(struct string **str)
 {
 	if (!str || !*str || !(*str)->size)
 		return 0.0;
-	return gfx_size_text(&text_sprite_ts, (*str)->text);
+	text_sprite_ts.advance_edges = false;
+	float r = gfx_size_text(&text_sprite_ts, (*str)->text);
+	text_sprite_ts.advance_edges = gfx_have_fnl_font;
+	return r;
 }
 
 //static bool ChipmunkSpriteEngine_SP_SetAlphaClipperSpriteNumber(int sp_no, int ac_sp_no);
