@@ -159,8 +159,14 @@ int PE_get_layoutbox_padding_right(int parts_no)
 	return lb ? lb->padding_right : 0;
 }
 
+static void parts_layout_calc_size(struct parts *parts, int *out_w, int *out_h);
+
 static void parts_get_layout_size(struct parts *parts, int *w, int *h)
 {
+	if (parts->type == PARTS_TYPE_LAYOUTBOX) {
+		parts_layout_calc_size(parts, w, h);
+		return;
+	}
 	struct parts_sprite *sprite = &parts->sprites[parts->state];
 	if (sprite->type == PARTS_SPRITE_FLAT && sprite->flat.flat) {
 		// The layout size of Flat is specified in the header, and this may
@@ -171,6 +177,32 @@ static void parts_get_layout_size(struct parts *parts, int *w, int *h)
 		*w = sprite->common.w;
 		*h = sprite->common.h;
 	}
+}
+
+// Calculates the bounding box of a free layout box from its children.
+static void parts_layout_calc_size_free(struct parts_layoutbox *lb, struct parts *parts,
+		int *out_w, int *out_h)
+{
+	int min_x = 0, max_x = 0, min_y = 0, max_y = 0;
+	struct parts *child;
+	PARTS_FOREACH_CHILD(child, parts) {
+		int child_w, child_h;
+		parts_get_layout_size(child, &child_w, &child_h);
+		int left = child->local.pos.x;
+		int top = child->local.pos.y;
+		int right = left + child->margin_left + child_w + child->margin_right;
+		int bottom = top + child->margin_top + child_h + child->margin_bottom;
+		if (left < min_x)
+			min_x = left;
+		if (top < min_y)
+			min_y = top;
+		if (right > max_x)
+			max_x = right;
+		if (bottom > max_y)
+			max_y = bottom;
+	}
+	*out_w = (max_x - min_x) + lb->padding_left + lb->padding_right;
+	*out_h = (max_y - min_y) + lb->padding_top + lb->padding_bottom;
 }
 
 // Calculates the total size of a horizontal layout box by summing child widths per row.
@@ -231,6 +263,23 @@ static void parts_layout_calc_size_vertical(struct parts_layoutbox *lb, struct p
 	*out_h = max_col_h + lb->padding_top + lb->padding_bottom;
 }
 
+static void parts_layout_calc_size(struct parts *parts, int *out_w, int *out_h)
+{
+	struct parts_layoutbox *lb = parts->widget.layoutbox;
+	switch (lb->layout_type) {
+	case PARTS_LAYOUT_HORIZONTAL:
+		parts_layout_calc_size_horizontal(lb, parts, out_w, out_h);
+		break;
+	case PARTS_LAYOUT_VERTICAL:
+		parts_layout_calc_size_vertical(lb, parts, out_w, out_h);
+		break;
+	case PARTS_LAYOUT_FREE:
+	default:
+		parts_layout_calc_size_free(lb, parts, out_w, out_h);
+		break;
+	}
+}
+
 void parts_do_layout(struct parts *parts)
 {
 	if (parts->type != PARTS_TYPE_LAYOUTBOX)
@@ -240,10 +289,7 @@ void parts_do_layout(struct parts *parts)
 		return;
 
 	int total_w, total_h;
-	if (lb->layout_type == PARTS_LAYOUT_HORIZONTAL)
-		parts_layout_calc_size_horizontal(lb, parts, &total_w, &total_h);
-	else
-		parts_layout_calc_size_vertical(lb, parts, &total_w, &total_h);
+	parts_layout_calc_size(parts, &total_w, &total_h);
 
 	int align = lb->align;
 	bool is_left   = (align == 1 || align == 4 || align == 7);
