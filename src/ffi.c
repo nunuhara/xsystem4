@@ -495,6 +495,7 @@ extern struct static_library lib_PixelRestore;
 extern struct static_library lib_PlayDemo;
 extern struct static_library lib_PlayMovie;
 extern struct static_library lib_ReignEngine;
+extern struct static_library lib_ReplaceText;
 extern struct static_library lib_SACT2;
 extern struct static_library lib_SACTDX;
 extern struct static_library lib_SealEngine;
@@ -618,6 +619,7 @@ static struct static_library *static_libraries[] = {
 	&lib_PlayDemo,
 	&lib_PlayMovie,
 	&lib_ReignEngine,
+	&lib_ReplaceText,
 	&lib_SACT2,
 	&lib_SACTDX,
 	&lib_SealEngine,
