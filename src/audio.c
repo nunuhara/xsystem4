@@ -21,6 +21,7 @@
 #include "system4.h"
 #include "system4/string.h"
 
+#include "xsystem4.h"
 #include "asset_manager.h"
 #include "audio.h"
 #include "audio_meta.h"
@@ -558,15 +559,23 @@ enum sound_group {
 	SOUND_GROUP_SE = 2,
 };
 
-static struct archive_data *audio_get_named_data(const char *name)
+static struct archive_data *audio_get_named_data(const char *name, enum asset_type *asset_type)
 {
 	struct archive_data *data = asset_get_by_name(ASSET_SOUND, name, NULL);
-	return data ? data : asset_get_by_name(ASSET_VOICE, name, NULL);
+	if (data) {
+		if (asset_type)
+			*asset_type = ASSET_SOUND;
+		return data;
+	}
+	if (asset_type)
+		*asset_type = ASSET_VOICE;
+	return asset_get_by_name(ASSET_VOICE, name, NULL);
 }
 
 static struct channel *audio_open_named(const char *name, bool streaming)
 {
-	struct archive_data *data = audio_get_named_data(name);
+	enum asset_type asset_type;
+	struct archive_data *data = audio_get_named_data(name, &asset_type);
 	if (!data)
 		return NULL;
 	struct channel *ch = channel_open_archive_data(data);
@@ -577,6 +586,9 @@ static struct channel *audio_open_named(const char *name, bool streaming)
 		channel_set_mixer(ch, streaming ? SOUND_GROUP_BGM : SOUND_GROUP_SE);
 	channel_set_loop_count(ch, streaming ? 0 : 1);
 	apply_metadata(ch, meta);
+	// XXX: Evenicle EN consistently underreports LoopEndSample in voice timemap
+	if (game_evenicle_mg && meta && asset_type == ASSET_VOICE)
+		channel_set_loop_end_pos(ch, channel_get_sample_length(ch));
 	return ch;
 }
 
@@ -715,7 +727,7 @@ bool audio_exists_by_name(struct string *name)
 
 int audio_get_length_by_name(struct string *name)
 {
-	struct archive_data *data = audio_get_named_data(name->text);
+	struct archive_data *data = audio_get_named_data(name->text, NULL);
 	if (!data)
 		return 0;
 	struct channel *ch = channel_open_archive_data(data);
