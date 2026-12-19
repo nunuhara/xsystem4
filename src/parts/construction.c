@@ -519,6 +519,9 @@ static bool build_fill(struct parts_construction_process *cproc, struct parts_cp
 {
 	if (!cproc->common.texture.handle)
 		return false;
+	// XXX: original engine returns true but doesn't draw the parts object
+	if (op->w == 0 || op->h == 0)
+		return true;
 	gfx_fill(&cproc->common.texture, op->x, op->y, op->w, op->h, op->r, op->g, op->b);
 	return true;
 }
@@ -527,6 +530,8 @@ static bool build_fill_alpha_color(struct parts_construction_process *cproc, str
 {
 	if (!cproc->common.texture.handle)
 		return false;
+	if (op->w == 0 || op->h == 0)
+		return true;
 	gfx_fill_alpha_color(&cproc->common.texture, op->x, op->y, op->w, op->h, op->r, op->g, op->b, op->a);
 	return true;
 }
@@ -535,6 +540,8 @@ static bool build_fill_amap(struct parts_construction_process *cproc, struct par
 {
 	if (!cproc->common.texture.handle)
 		return false;
+	if (op->w == 0 || op->h == 0)
+		return true;
 	gfx_fill_amap(&cproc->common.texture, op->x, op->y, op->w, op->h, op->a);
 	return true;
 }
@@ -543,6 +550,8 @@ static bool build_fill_with_alpha(struct parts_construction_process *cproc, stru
 {
 	if (!cproc->common.texture.handle)
 		return false;
+	if (op->w == 0 || op->h == 0)
+		return true;
 	gfx_fill_with_alpha(&cproc->common.texture, op->x, op->y, op->w, op->h, op->r, op->g, op->b, op->a);
 	return true;
 }
@@ -551,6 +560,8 @@ static bool build_draw_rect(struct parts_construction_process *cproc, struct par
 {
 	if (!cproc->common.texture.handle)
 		return false;
+	if (op->w == 0 || op->h == 0)
+		return true;
 	int x2 = op->x + op->w - 1;
 	int y2 = op->y + op->h - 1;
 	gfx_draw_line(&cproc->common.texture, op->x, op->y, x2, op->y, op->r, op->g, op->b);
