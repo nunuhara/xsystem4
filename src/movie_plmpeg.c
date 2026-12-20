@@ -16,6 +16,7 @@
 
 #include <assert.h>
 #include <errno.h>
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
@@ -49,9 +50,7 @@ struct movie_context {
 
 	// Time keeping data. Written by audio handler and referenced by video
 	// handler (i.e. we sync the video to the audio).
-	double stream_time;  // in seconds
-	uint32_t wall_time_ms;
-	SDL_mutex *timer_mutex;
+	atomic_int_least32_t stream_time_origin;  // wall clock - stream time (msec)
 };
 
 static int audio_callback(sts_mixer_sample_t *sample, void *data)
@@ -72,10 +71,7 @@ static int audio_callback(sts_mixer_sample_t *sample, void *data)
 	sample->data = frame->interleaved;
 
 	// Update the timestamp.
-	SDL_LockMutex(mc->timer_mutex);
-	mc->stream_time = frame->time;
-	mc->wall_time_ms = SDL_GetTicks();
-	SDL_UnlockMutex(mc->timer_mutex);
+	mc->stream_time_origin = SDL_GetTicks() - frame->time * 1000;
 	return STS_STREAM_CONTINUE;
 }
 
@@ -147,7 +143,6 @@ struct movie_context *movie_load(const char *filename)
 	}
 
 	mc->decoder_mutex = SDL_CreateMutex();
-	mc->timer_mutex = SDL_CreateMutex();
 	mc->volume = 100;
 	return mc;
 }
@@ -163,16 +158,13 @@ void movie_free(struct movie_context *mc)
 		glDeleteTextures(3, mc->textures);
 	if (mc->decoder_mutex)
 		SDL_DestroyMutex(mc->decoder_mutex);
-	if (mc->timer_mutex)
-		SDL_DestroyMutex(mc->timer_mutex);
 	free(mc);
 }
 
 bool movie_play(struct movie_context *mc)
 {
 	// Start the audio stream.
-	mc->stream_time = 0.0;
-	mc->wall_time_ms = SDL_GetTicks();
+	mc->stream_time_origin = SDL_GetTicks();
 	mc->sts_stream.userdata = mc;
 	mc->sts_stream.callback = audio_callback;
 	mc->sts_stream.sample.frequency = plm_get_samplerate(mc->plm);
@@ -195,9 +187,7 @@ bool movie_draw(struct movie_context *mc, struct sact_sprite *sprite)
 	}
 
 	// If the frame's timestamp is in the future, save the frame and return.
-	SDL_LockMutex(mc->timer_mutex);
-	double now = mc->stream_time + (SDL_GetTicks() - mc->wall_time_ms) / 1000.0;
-	SDL_UnlockMutex(mc->timer_mutex);
+	double now = (SDL_GetTicks() - mc->stream_time_origin) / 1000.0;
 	if (frame->time > now) {
 		mc->pending_video_frame = frame;
 		return true;
@@ -252,9 +242,7 @@ bool movie_is_end(struct movie_context *mc)
 
 int movie_get_position(struct movie_context *mc)
 {
-	SDL_LockMutex(mc->timer_mutex);
-	int ms = mc->wall_time_ms ? mc->stream_time * 1000 + SDL_GetTicks() - mc->wall_time_ms : 0;
-	SDL_UnlockMutex(mc->timer_mutex);
+	int ms = mc->stream_time_origin ? SDL_GetTicks() - mc->stream_time_origin : 0;
 	return ms;
 }
 
