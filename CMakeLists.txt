@@ -198,6 +198,7 @@ target_sources(xsystem4 PRIVATE
   src/hll/SengokuRanceFont.c
   src/hll/SoundFilePlayer.c
   src/hll/Sound2ex.c
+  src/hll/SteamAdapter.c
   src/hll/StoatSpriteEngine.c
   src/hll/StretchHelper.c
   src/hll/SystemService.c

@@ -502,6 +502,7 @@ extern struct static_library lib_SealEngine;
 extern struct static_library lib_SengokuRanceFont;
 extern struct static_library lib_Sound2ex;
 extern struct static_library lib_SoundFilePlayer;
+extern struct static_library lib_SteamAdapter;
 extern struct static_library lib_StoatSpriteEngine;
 extern struct static_library lib_StretchHelper;
 extern struct static_library lib_SystemService;
@@ -626,6 +627,7 @@ static struct static_library *static_libraries[] = {
 	&lib_SengokuRanceFont,
 	&lib_Sound2ex,
 	&lib_SoundFilePlayer,
+	&lib_SteamAdapter,
 	&lib_StoatSpriteEngine,
 	&lib_StretchHelper,
 	&lib_SystemService,
