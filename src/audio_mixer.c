@@ -116,6 +116,37 @@ static void audio_callback(possibly_unused void *data, Uint8 *stream, int len)
 	}
 }
 
+static void audio_device_init(void)
+{
+	if (SDL_InitSubSystem(SDL_INIT_AUDIO) < 0)
+		ERROR("SDL_InitSubSystem failed: %s", SDL_GetError());
+
+	SDL_AudioSpec have;
+	SDL_AudioSpec want = {
+		.format = AUDIO_F32,
+		.freq = 44100,
+		.channels = 2,
+		.samples = CHUNK_SIZE,
+		.callback = audio_callback,
+	};
+	audio_device = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
+}
+
+static void audio_device_start(void)
+{
+	SDL_PauseAudioDevice(audio_device, 0);
+}
+
+static void lock_mixer(void)
+{
+	SDL_LockAudioDevice(audio_device);
+}
+
+static void unlock_mixer(void)
+{
+	SDL_UnlockAudioDevice(audio_device);
+}
+
 /*
  * Seek to the specified position in the stream.
  * Returns true if the seek succeeded, otherwise returns false.
@@ -291,28 +322,28 @@ static int refill_mixer(sts_mixer_sample_t *sample, void *data)
 
 int channel_play(struct channel *ch)
 {
-	SDL_LockAudioDevice(audio_device);
+	lock_mixer();
 	if (ch->voice >= 0) {
-		SDL_UnlockAudioDevice(audio_device);
+		unlock_mixer();
 		return 1;
 	}
 	memset(ch->data, 0, sizeof(ch->data));
 	ch->voice = sts_mixer_play_stream(&mixers[ch->mixer_no].mixer, &ch->stream, 1.0f);
-	SDL_UnlockAudioDevice(audio_device);
+	unlock_mixer();
 	return 1;
 }
 
 int channel_stop(struct channel *ch)
 {
-	SDL_LockAudioDevice(audio_device);
+	lock_mixer();
 	if (ch->voice < 0) {
-		SDL_UnlockAudioDevice(audio_device);
+		unlock_mixer();
 		return 1;
 	}
 	cb_seek(ch, 0);
 	sts_mixer_stop_voice(&mixers[ch->mixer_no].mixer, ch->voice);
 	ch->voice = -1;
-	SDL_UnlockAudioDevice(audio_device);
+	unlock_mixer();
 	return 1;
 }
 
@@ -337,18 +368,18 @@ int channel_get_mixer(struct channel *ch)
 
 int channel_set_volume(struct channel *ch, int volume)
 {
-	SDL_LockAudioDevice(audio_device);
+	lock_mixer();
 	ch->volume = clamp(0, 100, volume);
 	ch->fade.fading = false;
-	SDL_UnlockAudioDevice(audio_device);
+	unlock_mixer();
 	return 1;
 }
 
 int channel_set_loop_count(struct channel *ch, int count)
 {
-	SDL_LockAudioDevice(audio_device);
+	lock_mixer();
 	ch->loop_count = max(0, count);
-	SDL_UnlockAudioDevice(audio_device);
+	unlock_mixer();
 	return 1;
 }
 
@@ -359,26 +390,26 @@ int channel_get_loop_count(struct channel *ch)
 
 int channel_set_loop_start_pos(struct channel *ch, int pos)
 {
-	SDL_LockAudioDevice(audio_device);
+	lock_mixer();
 	ch->loop_start = clamp(0, ch->info.frames, pos);
-	SDL_UnlockAudioDevice(audio_device);
+	unlock_mixer();
 	return 1;
 }
 
 int channel_set_loop_end_pos(struct channel *ch, int pos)
 {
-	SDL_LockAudioDevice(audio_device);
+	lock_mixer();
 	ch->loop_end = clamp(0, ch->info.frames, pos);
-	SDL_UnlockAudioDevice(audio_device);
+	unlock_mixer();
 	return 1;
 }
 
 static void channel_interrupt_fade(struct channel *ch)
 {
-	SDL_LockAudioDevice(audio_device);
+	lock_mixer();
 	bool stop = ch->fade.fading && ch->fade.stop;
 	ch->fade.fading = false;
-	SDL_UnlockAudioDevice(audio_device);
+	unlock_mixer();
 	if (stop)
 		channel_stop(ch);
 }
@@ -400,7 +431,7 @@ int channel_fade(struct channel *ch, int time, int volume, bool stop, enum fade_
 	if (!time)
 		return channel_set_volume(ch, volume);
 
-	SDL_LockAudioDevice(audio_device);
+	lock_mixer();
 	ch->fade.fading = true;
 	ch->fade.stop = stop;
 	ch->fade.start_pos = ch->frame;
@@ -409,17 +440,17 @@ int channel_fade(struct channel *ch, int time, int volume, bool stop, enum fade_
 	ch->fade.elapsed = 0;
 	ch->fade.end_volume = clamp(0.0f, 1.0f, (float)volume / 100.0f);
 	ch->fade.curve = curve;
-	SDL_UnlockAudioDevice(audio_device);
+	unlock_mixer();
 	return 1;
 }
 
 int channel_stop_fade(struct channel *ch)
 {
-	SDL_LockAudioDevice(audio_device);
+	lock_mixer();
 	// XXX: we need to set the volume to end_volume and potentially stop the
 	//      stream here; better to let the callback do it
 	ch->fade.elapsed = ch->fade.frames;
-	SDL_UnlockAudioDevice(audio_device);
+	unlock_mixer();
 	return 1;
 }
 
@@ -471,9 +502,9 @@ int channel_get_sample_length(struct channel *ch)
 int channel_seek(struct channel *ch, int pos)
 {
 	// NOTE: SACT2.Music_Seek doesn't seem to do anything in Sengoku Rance...
-	SDL_LockAudioDevice(audio_device);
+	lock_mixer();
 	int r = cb_seek(ch, muldiv(pos, ch->info.samplerate, 1000));
-	SDL_UnlockAudioDevice(audio_device);
+	unlock_mixer();
 	return r;
 }
 
@@ -774,6 +805,8 @@ void mixer_init(void)
 	if (!mixer_init_from_ex())
 		mixer_init_from_ini();
 
+	audio_device_init();
+
 	// initialize mixers
 	for (int i = 0; i < nr_mixers; i++) {
 		sts_mixer_init(&mixers[i].mixer, 44100, STS_MIXER_SAMPLE_FORMAT_FLOAT);
@@ -793,17 +826,7 @@ void mixer_init(void)
 		mixers[i].voice = sts_mixer_play_stream(&mixers[i].parent->mixer, &mixers[i].stream, 1.0f);
 	}
 
-	// initialize SDL audio
-	SDL_AudioSpec have;
-	SDL_AudioSpec want = {
-		.format = AUDIO_F32,
-		.freq = 44100,
-		.channels = 2,
-		.samples = CHUNK_SIZE,
-		.callback = audio_callback,
-	};
-	audio_device = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
-	SDL_PauseAudioDevice(audio_device, 0);
+	audio_device_start();
 }
 
 int mixer_get_numof(void)
@@ -834,9 +857,9 @@ int mixer_get_volume(int n, int *volume)
 	if (n < 0 || n >= nr_public_mixers) {
 		return 0;
 	}
-	SDL_LockAudioDevice(audio_device);
+	lock_mixer();
 	*volume = clamp(0, 100, (int)(mixers[n].mixer.gain * 100));
-	SDL_UnlockAudioDevice(audio_device);
+	unlock_mixer();
 	return 1;
 }
 
@@ -852,7 +875,7 @@ float mixer_get_effective_volume(int n)
 {
 	if (n < 0 || n >= nr_mixers)
 		return 0.0f;
-	SDL_LockAudioDevice(audio_device);
+	lock_mixer();
 	float volume = 1.0f;
 	for (struct mixer *m = &mixers[n]; m; m = m->parent) {
 		if (m->muted) {
@@ -861,7 +884,7 @@ float mixer_get_effective_volume(int n)
 		}
 		volume *= m->mixer.gain;
 	}
-	SDL_UnlockAudioDevice(audio_device);
+	unlock_mixer();
 	return volume;
 }
 
@@ -869,9 +892,9 @@ int mixer_set_volume(int n, int volume)
 {
 	if (n < 0 || n >= nr_public_mixers)
 		return 0;
-	SDL_LockAudioDevice(audio_device);
+	lock_mixer();
 	mixers[n].mixer.gain = clamp(0.0f, 1.0f, (float)volume / 100.0f);
-	SDL_UnlockAudioDevice(audio_device);
+	unlock_mixer();
 	return 1;
 }
 int mixer_get_mute(int n, int *mute)
@@ -892,10 +915,10 @@ int mixer_set_mute(int n, int mute)
 
 int mixer_stream_play(sts_mixer_stream_t* stream, int volume)
 {
-	SDL_LockAudioDevice(audio_device);
+	lock_mixer();
 	float gain = clamp(0.0f, 1.0f, (float)volume / 100.0f);
 	int voice = sts_mixer_play_stream(&master->mixer, stream, gain);
-	SDL_UnlockAudioDevice(audio_device);
+	unlock_mixer();
 	return voice;
 }
 
@@ -903,15 +926,15 @@ bool mixer_stream_set_volume(int voice, int volume)
 {
 	if (voice < 0 || voice >= STS_MIXER_VOICES)
 		return false;
-	SDL_LockAudioDevice(audio_device);
+	lock_mixer();
 	master->mixer.voices[voice].gain = clamp(0.0f, 1.0f, (float)volume / 100.0f);
-	SDL_UnlockAudioDevice(audio_device);
+	unlock_mixer();
 	return true;
 }
 
 void mixer_stream_stop(int voice)
 {
-	SDL_LockAudioDevice(audio_device);
+	lock_mixer();
 	sts_mixer_stop_voice(&master->mixer, voice);
-	SDL_UnlockAudioDevice(audio_device);
+	unlock_mixer();
 }
