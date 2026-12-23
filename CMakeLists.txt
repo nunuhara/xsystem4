@@ -194,6 +194,7 @@ target_sources(xsystem4 PRIVATE
   src/hll/PlayDemo.c
   src/hll/PlayMovie.c
   src/hll/ReignEngine.c
+  src/hll/ReplaceText.c
   src/hll/SACT2.c
   src/hll/SengokuRanceFont.c
   src/hll/SoundFilePlayer.c
