@@ -16,6 +16,7 @@
 
 #include <assert.h>
 #include <errno.h>
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
@@ -40,6 +41,7 @@ struct movie_context {
 	plm_t *plm;
 	SDL_mutex *decoder_mutex;
 
+	plm_samples_t * _Atomic pending_audio_frame;
 	plm_frame_t *pending_video_frame;
 	GLuint textures[3];  // Y, Cb, Cr
 
@@ -49,9 +51,7 @@ struct movie_context {
 
 	// Time keeping data. Written by audio handler and referenced by video
 	// handler (i.e. we sync the video to the audio).
-	double stream_time;  // in seconds
-	uint32_t wall_time_ms;
-	SDL_mutex *timer_mutex;
+	atomic_int_least32_t stream_time_origin;  // wall clock - stream time (msec)
 };
 
 static int audio_callback(sts_mixer_sample_t *sample, void *data)
@@ -59,23 +59,28 @@ static int audio_callback(sts_mixer_sample_t *sample, void *data)
 	struct movie_context *mc = data;
 	assert(sample == &mc->sts_stream.sample);
 
-	SDL_LockMutex(mc->decoder_mutex);
-	plm_samples_t *frame = plm_decode_audio(mc->plm);
-	SDL_UnlockMutex(mc->decoder_mutex);
+	plm_samples_t *frame = mc->pending_audio_frame;
+	if (!frame) {
+		SDL_LockMutex(mc->decoder_mutex);
+		if (!mc->pending_audio_frame)
+			mc->pending_audio_frame = plm_decode_audio(mc->plm);
+		frame = mc->pending_audio_frame;
+		SDL_UnlockMutex(mc->decoder_mutex);
+	}
+
 	if (!frame) {
 		sample->length = 0;
-		sample->data = NULL;
 		mc->voice = -1;
 		return STS_STREAM_COMPLETE;
 	}
+	// Copy the samples, since the decoder reuses its buffer for the next frame.
 	sample->length = frame->count * 2;
-	sample->data = frame->interleaved;
+	memcpy(sample->data, frame->interleaved, sample->length * sizeof(float));
 
 	// Update the timestamp.
-	SDL_LockMutex(mc->timer_mutex);
-	mc->stream_time = frame->time;
-	mc->wall_time_ms = SDL_GetTicks();
-	SDL_UnlockMutex(mc->timer_mutex);
+	mc->stream_time_origin = SDL_GetTicks() - frame->time * 1000;
+
+	mc->pending_audio_frame = NULL;
 	return STS_STREAM_CONTINUE;
 }
 
@@ -147,7 +152,6 @@ struct movie_context *movie_load(const char *filename)
 	}
 
 	mc->decoder_mutex = SDL_CreateMutex();
-	mc->timer_mutex = SDL_CreateMutex();
 	mc->volume = 100;
 	return mc;
 }
@@ -156,6 +160,7 @@ void movie_free(struct movie_context *mc)
 {
 	if (mc->voice >= 0)
 		mixer_stream_stop(mc->voice);
+	free(mc->sts_stream.sample.data);
 
 	if (mc->plm)
 		plm_destroy(mc->plm);
@@ -163,20 +168,34 @@ void movie_free(struct movie_context *mc)
 		glDeleteTextures(3, mc->textures);
 	if (mc->decoder_mutex)
 		SDL_DestroyMutex(mc->decoder_mutex);
-	if (mc->timer_mutex)
-		SDL_DestroyMutex(mc->timer_mutex);
 	free(mc);
+}
+
+/*
+ * Decode the next audio frame in advance, so that the audio callback doesn't
+ * have to wait for the decoder.
+ */
+static void prepare_audio_frame(struct movie_context *mc)
+{
+	if (mc->pending_audio_frame)
+		return;
+	SDL_LockMutex(mc->decoder_mutex);
+	if (!mc->pending_audio_frame)
+		mc->pending_audio_frame = plm_decode_audio(mc->plm);
+	SDL_UnlockMutex(mc->decoder_mutex);
 }
 
 bool movie_play(struct movie_context *mc)
 {
+	prepare_audio_frame(mc);
+
 	// Start the audio stream.
-	mc->stream_time = 0.0;
-	mc->wall_time_ms = SDL_GetTicks();
+	mc->stream_time_origin = SDL_GetTicks();
 	mc->sts_stream.userdata = mc;
 	mc->sts_stream.callback = audio_callback;
 	mc->sts_stream.sample.frequency = plm_get_samplerate(mc->plm);
 	mc->sts_stream.sample.audio_format = STS_MIXER_SAMPLE_FORMAT_FLOAT;
+	mc->sts_stream.sample.data = xmalloc(PLM_AUDIO_SAMPLES_PER_FRAME * 2 * sizeof(float));
 	mc->voice = mixer_stream_play(&mc->sts_stream, mc->volume);
 	return true;
 }
@@ -195,11 +214,10 @@ bool movie_draw(struct movie_context *mc, struct sact_sprite *sprite)
 	}
 
 	// If the frame's timestamp is in the future, save the frame and return.
-	SDL_LockMutex(mc->timer_mutex);
-	double now = mc->stream_time + (SDL_GetTicks() - mc->wall_time_ms) / 1000.0;
-	SDL_UnlockMutex(mc->timer_mutex);
+	double now = (SDL_GetTicks() - mc->stream_time_origin) / 1000.0;
 	if (frame->time > now) {
 		mc->pending_video_frame = frame;
+		prepare_audio_frame(mc);
 		return true;
 	}
 
@@ -242,6 +260,7 @@ bool movie_draw(struct movie_context *mc, struct sact_sprite *sprite)
 		gfx_swap();
 	}
 
+	prepare_audio_frame(mc);
 	return true;
 }
 
@@ -252,9 +271,7 @@ bool movie_is_end(struct movie_context *mc)
 
 int movie_get_position(struct movie_context *mc)
 {
-	SDL_LockMutex(mc->timer_mutex);
-	int ms = mc->wall_time_ms ? mc->stream_time * 1000 + SDL_GetTicks() - mc->wall_time_ms : 0;
-	SDL_UnlockMutex(mc->timer_mutex);
+	int ms = mc->stream_time_origin ? SDL_GetTicks() - mc->stream_time_origin : 0;
 	return ms;
 }
 
