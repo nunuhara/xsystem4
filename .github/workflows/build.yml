@@ -64,6 +64,7 @@ jobs:
         uses: msys2/setup-msys2@v2
         with:
           update: true
+          msystem: ucrt64
           install: >-
             base-devel
             flex
@@ -72,23 +73,16 @@ jobs:
             nasm
             diffutils
             zip
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-meson
-            mingw-w64-x86_64-pkg-config
-            mingw-w64-x86_64-SDL2
-            mingw-w64-x86_64-freetype
-            mingw-w64-x86_64-libjpeg-turbo
-            mingw-w64-x86_64-libwebp
-            mingw-w64-x86_64-libpng
-            mingw-w64-x86_64-libsndfile
-            mingw-w64-x86_64-glew
-
-      # libturbojpeg.a 3.2.1 and libz.a both define z_errmsg, which causes a link error.
-      # TODO: Remove this step when a fixed package is available.
-      # https://github.com/libjpeg-turbo/libjpeg-turbo/commit/fa224ebee479046c179605a7070e02f81910c786
-      - name: Downgrade libjpeg-turbo
-        run: |
-          pacman --noconfirm -U https://mirror.msys2.org/mingw/mingw64/mingw-w64-x86_64-libjpeg-turbo-3.2.0-1-any.pkg.tar.zst
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-meson
+            mingw-w64-ucrt-x86_64-pkg-config
+            mingw-w64-ucrt-x86_64-SDL2
+            mingw-w64-ucrt-x86_64-freetype
+            mingw-w64-ucrt-x86_64-libjpeg-turbo
+            mingw-w64-ucrt-x86_64-libwebp
+            mingw-w64-ucrt-x86_64-libpng
+            mingw-w64-ucrt-x86_64-libsndfile
+            mingw-w64-ucrt-x86_64-glew
 
       - name: Cache FFmpeg
         id: cache-ffmpeg
@@ -126,7 +120,7 @@ jobs:
             --disable-shared \
             --extra-libs=-static \
             --extra-cflags=--static \
-            --prefix=/mingw64
+            --prefix=/ucrt64
           make -j$(nproc)
           mkdir destdir
           DESTDIR=destdir make install
@@ -152,15 +146,15 @@ jobs:
 
       - name: Copy licenses
         run: |
-          ls /mingw64/share/licenses
+          ls /ucrt64/share/licenses
           mkdir dist
-          cp -r /mingw64/share/licenses dist/
+          cp -r /ucrt64/share/licenses dist/
 
       - name: Package
         run: |
           cp release/src/xsystem4.exe COPYING README.md game_compatibility.md dist/
           cp debug/src/xsystem4.exe dist/xsystem4-debug.exe
-          cp /mingw64/bin/glew32.dll dist/
+          cp /ucrt64/bin/glew32.dll dist/
           cp extra/*.lnk dist/
           cp -r fonts dist/
           cp -r shaders dist/
