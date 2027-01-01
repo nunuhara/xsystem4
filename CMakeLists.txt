@@ -23,6 +23,14 @@ find_package(SDL2 REQUIRED)
 find_package(SndFile REQUIRED)
 find_package(ZLIB REQUIRED)
 
+find_library(AVCODEC_LIBRARY avcodec)
+find_library(AVFORMAT_LIBRARY avformat)
+find_library(AVUTIL_LIBRARY avutil)
+find_library(SWSCALE_LIBRARY swscale)
+if(AVCODEC_LIBRARY AND AVFORMAT_LIBRARY AND AVUTIL_LIBRARY AND SWSCALE_LIBRARY)
+  set(USE_FFMPEG TRUE)
+endif()
+
 add_subdirectory(subprojects/libsys4)
 
 add_library(xsystem4 SHARED)
@@ -61,7 +69,6 @@ target_sources(xsystem4 PRIVATE
   src/id_pool.c
   src/input.c
   src/json.c
-  src/movie_plmpeg.c
   src/msgqueue.c
   src/page.c
   src/resume.c
@@ -233,6 +240,15 @@ target_sources(xsystem4 PRIVATE
   src/hll/ValueEncryption.c
   src/hll/VSFile.c
   )
+
+if(USE_FFMPEG)
+  target_sources(xsystem4 PRIVATE src/movie_ffmpeg.c)
+  target_include_directories(xsystem4 PRIVATE ${CMAKE_STAGING_PREFIX}/include)
+  target_link_libraries(xsystem4 PRIVATE
+    ${AVFORMAT_LIBRARY} ${AVCODEC_LIBRARY} ${SWSCALE_LIBRARY} ${AVUTIL_LIBRARY})
+else()
+  target_sources(xsystem4 PRIVATE src/movie_plmpeg.c)
+endif()
 
 target_link_libraries(xsystem4 PRIVATE
   m ZLIB::ZLIB SDL2::SDL2 Freetype::Freetype ffi GLESv3 cglm SndFile::sndfile sys4)
