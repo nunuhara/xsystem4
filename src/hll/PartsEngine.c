@@ -180,26 +180,27 @@ static int PartsEngine_PartsFunc(int func_id, struct page **array_int,
 	switch (canonical_func_id) {
 	case 0:  // void SetActiveLayer(int layer)
 		REQUIRE_INTS(1);
-		PE_set_active_controller(ints[0].i);
+		PE_SetActiveController(ints[0].i);
 		return 1;
 	case 1:  // int GetActiveLayer()
 		REQUIRE_INTS(1);
-		ints[0].i = PE_get_active_controller();
+		ints[0].i = PE_GetActiveController();
 		return 1;
 	case 2:  // int GetSystemOverlayLayer()
 		REQUIRE_INTS(1);
-		ints[0].i = PE_get_system_controller();
+		ints[0].i = PE_GetSystemOverlayController();
 		return 1;
-	// Layers are identified by their index in the controller stack, so the
-	// layer id and index conversions are identity functions.
 	case 3:  // int GetLayerIndex(int layer_id)
+		REQUIRE_INTS(2);
+		ints[1].i = PE_GetControllerIndex(ints[0].i);
+		return 1;
 	case 4:  // int GetLayerID(int layer_index)
 		REQUIRE_INTS(2);
-		ints[1].i = ints[0].i;
+		ints[1].i = PE_GetControllerID(ints[0].i);
 		return 1;
 	case 5:  // int NumofLayer()
 		REQUIRE_INTS(1);
-		ints[0].i = PE_get_nr_controllers();
+		ints[0].i = PE_GetControllerLength();
 		return 1;
 	case 6:  // void PauseMotion(bool pause)
 		REQUIRE_INTS(1);
@@ -207,7 +208,7 @@ static int PartsEngine_PartsFunc(int func_id, struct page **array_int,
 		return 1;
 	case 7:  // void SetWantSave(int parts_no, bool want_save)
 		REQUIRE_INTS(2);
-		PE_parts_set_want_save(ints[0].i, !!ints[1].i);
+		PE_SetWantSaveBackScene(ints[0].i, !!ints[1].i);
 		return 1;
 	case 9:  // bool SaveThumbnail(string filename, int reduction_factor)
 		REQUIRE_INTS(2);
@@ -217,76 +218,76 @@ static int PartsEngine_PartsFunc(int func_id, struct page **array_int,
 	case 10:  // bool Activity_IsLoaded(string Name)
 		REQUIRE_STRINGS(1);
 		REQUIRE_INTS(1);
-		ints[0].i = PE_activity_is_loaded(heap_get_string(strings[0].i));
+		ints[0].i = PE_IsExistActivity(heap_get_string(strings[0].i));
 		return 1;
 	case 15:  // int Activity_NumofParts(string Name)
 		REQUIRE_STRINGS(1);
 		REQUIRE_INTS(1);
-		ints[0].i = PE_activity_numof_parts(heap_get_string(strings[0].i));
+		ints[0].i = PE_NumofActivityParts(heap_get_string(strings[0].i));
 		return 1;
 	case 16:  // bool Activity_GetParts(int Index, string Name, ref string PartsName, ref int Number)
 		REQUIRE_STRINGS(2);
 		REQUIRE_INTS(3);
-		ints[2].i = PE_activity_get_parts(heap_get_string(strings[0].i), ints[0].i,
+		ints[2].i = PE_GetActivityParts(ints[0].i, heap_get_string(strings[0].i),
 				&heap[strings[1].i].s, &ints[1].i);
 		return 1;
 	case 17:  // bool Activity_IsExistPartsByName(string Name, string PartsName)
 		REQUIRE_STRINGS(2);
 		REQUIRE_INTS(1);
-		ints[0].i = PE_activity_is_exist_parts_by_name(heap_get_string(strings[0].i),
+		ints[0].i = PE_IsExistActivityPartsByName(heap_get_string(strings[0].i),
 				heap_get_string(strings[1].i));
 		return 1;
 	case 18:  // bool Activity_IsExistPartsByNumber(string Name, int Number)
 		REQUIRE_STRINGS(1);
 		REQUIRE_INTS(2);
-		ints[1].i = PE_activity_is_exist_parts_by_number(heap_get_string(strings[0].i),
+		ints[1].i = PE_IsExistActivityPartsByNumber(heap_get_string(strings[0].i),
 				ints[0].i);
 		return 1;
 	case 19:  // int Activity_GetPartsNumber(string Name, string PartsName)
 		REQUIRE_STRINGS(2);
 		REQUIRE_INTS(1);
-		ints[0].i = PE_activity_get_parts_number(heap_get_string(strings[0].i),
+		ints[0].i = PE_GetActivityPartsNumber(heap_get_string(strings[0].i),
 				heap_get_string(strings[1].i));
 		return 1;
 	case 20:  // string Activity_GetPartsName(string Name, int Number)
 		REQUIRE_STRINGS(2);
 		REQUIRE_INTS(1);
-		PE_activity_get_parts_name(heap_get_string(strings[0].i), ints[0].i,
-				&heap[strings[1].i].s);
+		PE_GetActivityPartsName(&heap[strings[1].i].s, heap_get_string(strings[0].i),
+				ints[0].i);
 		return 1;
 	case 21:  // Activity_ReadFile(string Name, string FileName)
 		REQUIRE_STRINGS(2);
 		REQUIRE_INTS(1);
-		ints[0].i = PE_activity_read_file(heap_get_string(strings[0].i),
+		ints[0].i = PE_ReadActivityFile(heap_get_string(strings[0].i),
 				heap_get_string(strings[1].i));
 		return 1;
 	case 23:  // bool Activity_IsExistFile(string FileName)
 		REQUIRE_STRINGS(1);
 		REQUIRE_INTS(1);
-		ints[0].i = PE_activity_is_exist_file(heap_get_string(strings[0].i));
+		ints[0].i = PE_IsExistActivityFile(heap_get_string(strings[0].i));
 		return 1;
 	case 26:  // bool Activity_IsExistIntentData(string Name, string PartsName)
 		REQUIRE_STRINGS(2);
 		REQUIRE_INTS(1);
-		ints[0].i = PE_activity_is_exist_intent_data(heap_get_string(strings[0].i),
+		ints[0].i = PE_IsExistActivityIntentData(heap_get_string(strings[0].i),
 				heap_get_string(strings[1].i));
 		return 1;
 	case 27:  // int Activity_NumofIntentDataDestination(string Name, string PartsName)
 		REQUIRE_STRINGS(2);
 		REQUIRE_INTS(1);
-		ints[0].i = PE_activity_numof_intent_data_destination(heap_get_string(strings[0].i),
+		ints[0].i = PE_NumofActivityIntentDataDestination(heap_get_string(strings[0].i),
 				heap_get_string(strings[1].i));
 		return 1;
 	case 28:  // string Activity_GetIntentDataDestination(int Index, string Name, string PartsName)
 		REQUIRE_STRINGS(3);
 		REQUIRE_INTS(1);
-		PE_activity_get_intent_data_destination(heap_get_string(strings[0].i),
-				heap_get_string(strings[1].i), ints[0].i, &heap[strings[2].i].s);
+		PE_GetActivityIntentDataDestination(&heap[strings[2].i].s, ints[0].i,
+				heap_get_string(strings[0].i), heap_get_string(strings[1].i));
 		return 1;
 	case 29:  // int Activity_GetIntentDataType(string Name, string PartsName)
 		REQUIRE_STRINGS(2);
 		REQUIRE_INTS(1);
-		ints[0].i = PE_activity_get_intent_data_type(heap_get_string(strings[0].i),
+		ints[0].i = PE_GetActivityIntentDataType(heap_get_string(strings[0].i),
 				heap_get_string(strings[1].i));
 		return 1;
 	case 31:  // string Activity_GetFunc(string Name, string PartsName, int State, string MapID)
@@ -298,58 +299,58 @@ static int PartsEngine_PartsFunc(int func_id, struct page **array_int,
 	case 41:  // int Activity_NumofEndKey(string Name)
 		REQUIRE_STRINGS(1);
 		REQUIRE_INTS(1);
-		ints[0].i = PE_activity_numof_end_key(heap_get_string(strings[0].i));
+		ints[0].i = PE_NumofActivityEndKey(heap_get_string(strings[0].i));
 		return 1;
 	case 42:  // int Activity_GetEndKey(string Name, int Index)
 		REQUIRE_STRINGS(1);
 		REQUIRE_INTS(2);
-		ints[1].i = PE_activity_get_end_key(heap_get_string(strings[0].i), ints[0].i);
+		ints[1].i = PE_GetActivityEndKey(heap_get_string(strings[0].i), ints[0].i);
 		return 1;
 	case 43:  // float PARTS_GetAbsoluteX(int number)
 		REQUIRE_INTS(1);
 		REQUIRE_FLOATS(1);
-		floats[0].f = PE_parts_get_absolute_x(ints[0].i);
+		floats[0].f = PE_GetComponentAbsolutePosX(ints[0].i);
 		return 1;
 	case 44:  // float PARTS_GetAbsoluteY(int number)
 		REQUIRE_INTS(1);
 		REQUIRE_FLOATS(1);
-		floats[0].f = PE_parts_get_absolute_y(ints[0].i);
+		floats[0].f = PE_GetComponentAbsolutePosY(ints[0].i);
 		return 1;
 	case 45:  // int PARTS_GetAbsoluteZ(int number)
 		REQUIRE_INTS(2);
-		ints[1].i = PE_parts_get_absolute_z(ints[0].i);
+		ints[1].i = PE_GetComponentAbsolutePosZ(ints[0].i);
 		return 1;
 	case 46:  // int PARTS_GetAbsoluteMaxZ(int number)
 		REQUIRE_INTS(2);
-		ints[1].i = PE_parts_get_absolute_max_z(ints[0].i);
+		ints[1].i = PE_GetComponentAbsoluteMaxPosZ(ints[0].i);
 		return 1;
 	case 48:  // void PARTS_SetLockInputState(int number, bool lock)
 		REQUIRE_INTS(2);
-		PE_parts_set_lock_input_state(ints[0].i, !!ints[1].i);
+		PE_SetLockInputState(ints[0].i, !!ints[1].i);
 		return 1;
 	case 60:  // void AppendChild(int number, int child_number)
 		REQUIRE_INTS(2);
-		PE_SetParentPartsNumber(ints[1].i, ints[0].i);
+		PE_AddChild(ints[0].i, ints[1].i);
 		return 1;
 	case 94:  // void SetLayoutBoxPadding(int parts_no, int top, int bottom, int left, int right)
 		REQUIRE_INTS(5);
-		PE_set_layoutbox_padding(ints[0].i, ints[1].i, ints[2].i, ints[3].i, ints[4].i);
+		PE_SetLayoutBoxPadding(ints[0].i, ints[1].i, ints[2].i, ints[3].i, ints[4].i);
 		return 1;
 	case 95:  // int GetLayoutBoxPaddingTop(int parts_no)
 		REQUIRE_INTS(2);
-		ints[1].i = PE_get_layoutbox_padding_top(ints[0].i);
+		ints[1].i = PE_GetLayoutBoxPaddingTop(ints[0].i);
 		return 1;
 	case 96:  // int GetLayoutBoxPaddingBottom(int parts_no)
 		REQUIRE_INTS(2);
-		ints[1].i = PE_get_layoutbox_padding_bottom(ints[0].i);
+		ints[1].i = PE_GetLayoutBoxPaddingBottom(ints[0].i);
 		return 1;
 	case 97:  // int GetLayoutBoxPaddingLeft(int parts_no)
 		REQUIRE_INTS(2);
-		ints[1].i = PE_get_layoutbox_padding_left(ints[0].i);
+		ints[1].i = PE_GetLayoutBoxPaddingLeft(ints[0].i);
 		return 1;
 	case 98:  // int GetLayoutBoxPaddingRight(int parts_no)
 		REQUIRE_INTS(2);
-		ints[1].i = PE_get_layoutbox_padding_right(ints[0].i);
+		ints[1].i = PE_GetLayoutBoxPaddingRight(ints[0].i);
 		return 1;
 	case 106:  // void GetPartsCGSurfaceArea(int parts_no, int *x, int *y, int *w, int *h, int state)
 		REQUIRE_INTS(6);
@@ -368,7 +369,7 @@ static int PartsEngine_PartsFunc(int func_id, struct page **array_int,
 	case 114:  // void GetFont(int parts_no, ref font attributes..., int state)
 		REQUIRE_INTS(10);
 		REQUIRE_FLOATS(2);
-		PE_GetFont(ints[0].i, &ints[1].i, &ints[2].i,
+		PE_GetPartsTextFontProperty(ints[0].i, &ints[1].i, &ints[2].i,
 				&ints[3].i, &ints[4].i, &ints[5].i, &floats[0].f,
 				&ints[6].i, &ints[7].i, &ints[8].i, &floats[1].f, ints[9].i);
 		return 1;
@@ -394,7 +395,7 @@ static int PartsEngine_PartsFunc(int func_id, struct page **array_int,
 	case 158:  // void SetFlatUpdateSpeedRate(int parts_no, float rate, int state)
 		REQUIRE_INTS(2);
 		REQUIRE_FLOATS(1);
-		PE_SetFlatUpdateSpeedRate(ints[0].i, floats[0].f, ints[1].i);
+		PE_SetFlatFPSRate(ints[0].i, floats[0].f, ints[1].i);
 		return 1;
 	case 162:  // AddConstructProcess(ArrayInt[32], ArrayFloat[2], ArrayString[2])
 		REQUIRE_INTS(32);
@@ -1020,7 +1021,48 @@ HLL_LIBRARY(PartsEngine,
 	    HLL_EXPORT(Parts_SetTextUseFloatCoordinates, PE_SetTextUseFloatCoordinates),
 	    HLL_EXPORT(Parts_SetTextUseVerticalHinting, PartsEngine_Parts_SetTextUseVerticalHinting),
 	    HLL_EXPORT(Parts_AddDrawTextToPartsConstructionProcess2, PE_Parts_AddDrawTextToPartsConstructionProcess2),
-	    HLL_EXPORT(Parts_AddCopyTextToPartsConstructionProcess2, PE_Parts_AddCopyTextToPartsConstructionProcess2)
+	    HLL_EXPORT(Parts_AddCopyTextToPartsConstructionProcess2, PE_Parts_AddCopyTextToPartsConstructionProcess2),
+	    // Rance 03
+	    HLL_EXPORT(SetActiveController, PE_SetActiveController),
+	    HLL_EXPORT(GetActiveController, PE_GetActiveController),
+	    HLL_EXPORT(GetControllerIndex, PE_GetControllerIndex),
+	    HLL_EXPORT(GetControllerID, PE_GetControllerID),
+	    HLL_EXPORT(GetControllerLength, PE_GetControllerLength),
+	    HLL_EXPORT(GetSystemOverlayController, PE_GetSystemOverlayController),
+	    HLL_EXPORT(PauseMotion, PE_PauseMotion),
+	    HLL_EXPORT(IsExistActivity, PE_IsExistActivity),
+	    HLL_EXPORT(ReadActivityFile, PE_ReadActivityFile),
+	    HLL_EXPORT(IsExistActivityFile, PE_IsExistActivityFile),
+	    HLL_EXPORT(NumofActivityParts, PE_NumofActivityParts),
+	    HLL_EXPORT(GetActivityParts, PE_GetActivityParts),
+	    HLL_EXPORT(IsExistActivityPartsByName, PE_IsExistActivityPartsByName),
+	    HLL_EXPORT(IsExistActivityPartsByNumber, PE_IsExistActivityPartsByNumber),
+	    HLL_EXPORT(GetActivityPartsNumber, PE_GetActivityPartsNumber),
+	    HLL_EXPORT(GetActivityPartsName, PE_GetActivityPartsName),
+	    HLL_EXPORT(IsExistActivityIntentData, PE_IsExistActivityIntentData),
+	    HLL_EXPORT(NumofActivityIntentDataDestination, PE_NumofActivityIntentDataDestination),
+	    HLL_EXPORT(GetActivityIntentDataDestination, PE_GetActivityIntentDataDestination),
+	    HLL_EXPORT(GetActivityIntentDataType, PE_GetActivityIntentDataType),
+	    HLL_EXPORT(NumofActivityEndKey, PE_NumofActivityEndKey),
+	    HLL_EXPORT(GetActivityEndKey, PE_GetActivityEndKey),
+	    HLL_EXPORT(SetWantSaveBackScene, PE_SetWantSaveBackScene),
+	    HLL_EXPORT(GetComponentAbsolutePosX, PE_GetComponentAbsolutePosX),
+	    HLL_EXPORT(GetComponentAbsolutePosY, PE_GetComponentAbsolutePosY),
+	    HLL_EXPORT(GetComponentAbsolutePosZ, PE_GetComponentAbsolutePosZ),
+	    HLL_EXPORT(GetComponentAbsoluteMaxPosZ, PE_GetComponentAbsoluteMaxPosZ),
+	    HLL_EXPORT(SetLockInputState, PE_SetLockInputState),
+	    HLL_EXPORT(AddChild, PE_AddChild),
+	    HLL_EXPORT(SetLayoutBoxPadding, PE_SetLayoutBoxPadding),
+	    HLL_EXPORT(GetLayoutBoxPaddingTop, PE_GetLayoutBoxPaddingTop),
+	    HLL_EXPORT(GetLayoutBoxPaddingBottom, PE_GetLayoutBoxPaddingBottom),
+	    HLL_EXPORT(GetLayoutBoxPaddingLeft, PE_GetLayoutBoxPaddingLeft),
+	    HLL_EXPORT(GetLayoutBoxPaddingRight, PE_GetLayoutBoxPaddingRight),
+	    HLL_EXPORT(GetPartsCGSurfaceArea, PE_GetPartsCGSurfaceArea),
+	    HLL_EXPORT(GetPartsTextFontProperty, PE_GetPartsTextFontProperty),
+	    HLL_EXPORT(Parts_GetTextCharSpace, PE_GetTextCharSpace),
+	    HLL_EXPORT(Parts_GetTextLineSpace, PE_GetTextLineSpace),
+	    HLL_EXPORT(SetNumeralFullPitch, PE_SetNumeralFullPitch),
+	    HLL_EXPORT(SetFlatFPSRate, PE_SetFlatFPSRate)
 	    );
 
 static struct ain_hll_function *get_fun(int libno, const char *name)
@@ -1062,6 +1104,10 @@ static void PartsEngine_PreLink(void)
 	if (fun && fun->return_type.data == AIN_FLOAT) {
 		static_library_replace(&lib_PartsEngine, "GetLayoutBoxReturnSize",
 				PartsEngine_GetLayoutBoxReturnSize_float);
+	}
+	fun = get_fun(libno, "SetNumeralFont");
+	if (fun && fun->nr_arguments == 12) {
+		static_library_replace(&lib_PartsEngine, "SetNumeralFont", PE_SetNumeralFont);
 	}
 	if (get_fun(libno, "AddController")) {
 		PE_enable_multi_controller();

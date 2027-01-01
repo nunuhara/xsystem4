@@ -226,7 +226,7 @@ bool PE_SetFont(int parts_no, int type, int size, int r, int g, int b, float bol
 	return true;
 }
 
-void PE_GetFont(int parts_no, int *type, int *size, int *r, int *g, int *b,
+void PE_GetPartsTextFontProperty(int parts_no, int *type, int *size, int *r, int *g, int *b,
 		float *bold_weight, int *edge_r, int *edge_g, int *edge_b,
 		float *edge_weight, int state)
 {

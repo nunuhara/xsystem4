@@ -1148,7 +1148,7 @@ int PE_GetPartsFlatEndFrame(int parts_no, int state)
 	return f->flat ? f->end_frame : -1;
 }
 
-void PE_SetFlatUpdateSpeedRate(int parts_no, float rate, int state)
+void PE_SetFlatFPSRate(int parts_no, float rate, int state)
 {
 	if (!parts_state_valid(--state))
 		return;
